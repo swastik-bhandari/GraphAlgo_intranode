@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Matrix Market (`.mtx`) loader, serial CSR oracle (`serial/`), and the distributed graph
   with 1D row partitioning (`graphs/`).
 - `partition_check` harness: per-rank vertex/edge counts; verifies exact coverage.
-- **Serial BFS** (`serial/serial_bfs.*`) and **3 distributed BFS comm-models**, all sharing
+- **Serial BFS** (`serial/serial_bfs.*`) and **all 4 distributed BFS comm-models**, sharing
   one harness-facing signature (`BfsVariant` in `include/distributed_bfs.hpp`), so they are
   swappable by name:
   - `src/bfs_p2p.cpp` — model 1, nonblocking p2p (Isend/Irecv; Alltoall sizes).
@@ -18,12 +18,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     inside fence epochs; no size negotiation).
   - `src/bfs_neighbor.cpp` — model 3, neighborhood collectives (static dist-graph comm built
     once via MPI_Dist_graph_create_adjacent; Neighbor_alltoall(v) per level).
+  - `src/bfs_am.cpp` — model 4, RMA + active messages (see resolved decision below).
   - All use Allreduce only for termination (control flow, not the payload path).
-- `tests/test_bfs.cpp` (selectable via `--variant p2p|rma|neighbor`) asserts each model ==
+- `tests/test_bfs.cpp` (selectable via `--variant p2p|rma|neighbor|am`) asserts each model ==
   serial reference. `ctest` runs one test per model; all pass on 1/3/4 ranks.
 
-Next: BFS comm-model 4 (RMA + active messages — needs the design decision flagged below),
-then PageRank across all 4 (see implementation order under "The experiment matrix").
+Next: PageRank across all 4 comm-models (see implementation order under "The experiment
+matrix"), then expand to SSSP / Connected Components / Triangle Counting.
 
 ### Loader / graph-layer assumptions (keep serial & distributed in sync)
 - Input must be a **square** Matrix Market `coordinate` matrix (treated as a graph).
@@ -105,8 +106,20 @@ results/    raw timings + generated decision matrix
 ## Decisions still open (flag, don't silently assume)
 - Graph partitioning scheme: start with **1D row partitioning** (simplest, standard for BFS
   and PageRank); revisit 2D later if needed.
-- "RMA with active messages" is not first-class in the MPI standard — the concrete
-  implementation pattern needs an explicit design decision before coding that variant.
+
+## Decisions resolved (record, don't reopen without reason)
+- **"RMA with active messages" (comm-model 4) = Approach B, level-synchronous** (decided
+  2026-06-15). One-sided RMA is the transport: a sender claims a mailbox slot on the owner
+  with MPI_Fetch_and_op(SUM), then MPI_Puts the payload (passive target, lock_all + flush);
+  the owner drains its mailbox each level and runs a software handler (the "active" part).
+  Mailbox capacity is bounded exactly by incoming remote-edge count (computed once via an
+  Alltoall at setup). Barriers/Allreduce do level sync + termination only.
+  - Rejected: (A) two-sided AM emulation — wire behavior ≈ model-1 baseline, dilutes the
+    comparison; would only be a relabeled fallback. (C) external AM runtime (GASNet/Charm++)
+    — measures non-MPI transport, out of scope.
+  - Follow-up for the cluster: a fully *asynchronous* AM variant is more natural to the
+    model but breaks apples-to-apples comparison; log any async findings in
+    `results/HYPOTHESES.md`, don't silently switch.
 
 ## Conventions
 - Each algorithm exposes the same harness-facing interface so the driver can swap

@@ -41,10 +41,12 @@ target_link_libraries(graphdist PUBLIC graphio MPI::MPI_CXX)
 #   bfs_p2p      = comm-model 1, nonblocking point-to-point baseline
 #   bfs_rma      = comm-model 2, one-sided RMA
 #   bfs_neighbor = comm-model 3, neighborhood collectives
+#   bfs_am       = comm-model 4, RMA + active messages
 add_library(algorithms STATIC
   src/bfs_p2p.cpp
   src/bfs_rma.cpp
-  src/bfs_neighbor.cpp)
+  src/bfs_neighbor.cpp
+  src/bfs_am.cpp)
 target_link_libraries(algorithms PUBLIC graphdist)
 
 # --- Smoke-test binary ---------------------------------------------------
@@ -69,7 +71,7 @@ target_link_libraries(test_bfs PRIVATE algorithms)
 find_program(MPIEXEC_EXECUTABLE NAMES mpirun mpiexec REQUIRED)
 
 # One correctness test per BFS comm-model; each asserts == serial reference.
-foreach(variant p2p rma neighbor)
+foreach(variant p2p rma neighbor am)
   add_test(NAME bfs_${variant}_matches_serial
     COMMAND ${MPIEXEC_EXECUTABLE} -np 4
             $<TARGET_FILE:test_bfs> --graph ${TEST_GRAPH} --variant ${variant})

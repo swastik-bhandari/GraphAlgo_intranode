@@ -28,6 +28,7 @@ BfsVariant select_variant(const std::string& name) {
     if (name == "p2p") return &bfs_p2p;
     if (name == "rma") return &bfs_rma;
     if (name == "neighbor") return &bfs_neighbor;
+    if (name == "am") return &bfs_am;
     return nullptr;
 }
 

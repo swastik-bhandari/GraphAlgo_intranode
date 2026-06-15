@@ -28,4 +28,12 @@ std::vector<VertexId> bfs_rma(const DistributedGraph& g, VertexId source);
 // frontier with MPI_Neighbor_alltoall(v).
 std::vector<VertexId> bfs_neighbor(const DistributedGraph& g, VertexId source);
 
+// Comm-model 4 — RMA + active messages (Approach B, level-synchronous; see the
+// design notes in CLAUDE.md). One-sided RMA is the transport: a sender claims a
+// mailbox slot on the owner with MPI_Fetch_and_op and MPI_Puts the vertex into
+// it (passive target). After each level the owner drains its mailbox and runs a
+// software handler (the "active" part bare RMA lacks). Barriers/Allreduce are
+// used only for level sync and termination, not for moving payload.
+std::vector<VertexId> bfs_am(const DistributedGraph& g, VertexId source);
+
 }  // namespace gah
