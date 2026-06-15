@@ -26,14 +26,20 @@ include_directories(
   ${CMAKE_SOURCE_DIR}/serial)
 
 # --- Graph layer ---------------------------------------------------------
-# graphio: file parsing + serial CSR oracle (no MPI dependency).
+# graphio: file parsing + serial CSR oracle & serial algorithms (no MPI).
 add_library(graphio STATIC
   graphs/mtx_loader.cpp
-  serial/serial_graph.cpp)
+  serial/serial_graph.cpp
+  serial/serial_bfs.cpp)
 
 # graphdist: distributed graph (1D row partition); needs MPI.
 add_library(graphdist STATIC graphs/distributed_graph.cpp)
 target_link_libraries(graphdist PUBLIC graphio MPI::MPI_CXX)
+
+# --- Algorithms ----------------------------------------------------------
+# One comm-model variant per source file. bfs_p2p = nonblocking p2p baseline.
+add_library(algorithms STATIC src/bfs_p2p.cpp)
+target_link_libraries(algorithms PUBLIC graphdist)
 
 # --- Smoke-test binary ---------------------------------------------------
 # Minimal MPI program: prints rank/size. Confirms the toolchain end-to-end.
@@ -44,3 +50,20 @@ target_link_libraries(hello_mpi PRIVATE MPI::MPI_CXX)
 # Verifies the 1D row partition covers all vertices exactly once.
 add_executable(partition_check harness/partition_check.cpp)
 target_link_libraries(partition_check PRIVATE graphdist)
+
+# --- Tests (correctness only; run via ctest) -----------------------------
+enable_testing()
+set(TEST_GRAPH ${CMAKE_SOURCE_DIR}/data/test_small.mtx)
+
+add_executable(test_bfs tests/test_bfs.cpp)
+target_link_libraries(test_bfs PRIVATE algorithms)
+
+# Correctness tests run multi-rank locally; valid for correctness, NOT timing
+# (CLAUDE.md RULE 2). MPICH/Hydra oversubscribes cores by default.
+find_program(MPIEXEC_EXECUTABLE NAMES mpirun mpiexec REQUIRED)
+add_test(NAME bfs_matches_serial
+  COMMAND ${MPIEXEC_EXECUTABLE} -np 4
+          $<TARGET_FILE:test_bfs> --graph ${TEST_GRAPH})
+add_test(NAME partition_coverage
+  COMMAND ${MPIEXEC_EXECUTABLE} -np 4
+          $<TARGET_FILE:partition_check> --graph ${TEST_GRAPH})

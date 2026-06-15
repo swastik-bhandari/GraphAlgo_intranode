@@ -5,15 +5,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # MPI Communication Model Comparison for Graph Algorithms
 
 ## Current status
-**Graph layer in place; no algorithms yet.** Built so far:
-- CMake build (`graphio`, `graphdist` libs) + MPI smoke test (`hello_mpi`).
+**Graph layer + BFS baseline done (correctness only, no timing yet).** Built so far:
+- CMake build (`graphio`, `graphdist`, `algorithms` libs) + MPI smoke test (`hello_mpi`).
 - Matrix Market (`.mtx`) loader, serial CSR oracle (`serial/`), and the distributed graph
   with 1D row partitioning (`graphs/`).
-- `partition_check` harness: prints per-rank vertex/edge counts and verifies the partition
-  covers every vertex exactly once. Committed test graph: `data/test_small.mtx`.
+- `partition_check` harness: per-rank vertex/edge counts; verifies exact coverage.
+- **Serial BFS** (`serial/serial_bfs.*`) and **distributed BFS, nonblocking p2p baseline**
+  (`src/bfs_p2p.cpp`, comm-model 1). Level-synchronous; frontier payload moves via
+  Isend/Irecv; per-level size negotiation = Alltoall, termination = Allreduce.
+- `tests/test_bfs.cpp` asserts distributed BFS == serial reference. Run via `ctest`
+  (passes on 1/3/4 ranks).
 
-Next implementation step: get **BFS + PageRank** correct across all 4 communication models
-(see implementation order under "The experiment matrix").
+Next: remaining BFS comm-models (RMA, neighborhood collectives, RMA+active-messages),
+then PageRank across all 4 (see implementation order under "The experiment matrix").
 
 ### Loader / graph-layer assumptions (keep serial & distributed in sync)
 - Input must be a **square** Matrix Market `coordinate` matrix (treated as a graph).
@@ -59,8 +63,9 @@ across all 4 models first, then expand to the remaining algorithms.
 Build commands:
 ```
 cmake -S . -B build && cmake --build build -j
+ctest --test-dir build --output-on-failure                        # correctness tests
 mpirun -np 4 ./build/partition_check --graph data/test_small.mtx   # graph-layer check
-mpirun -np 4 ./build/bfs --graph data/test_small.mtx               # (future) algorithms
+mpirun -np 4 ./build/test_bfs --graph data/test_small.mtx          # distributed BFS vs serial
 ```
 
 ## Project structure (target)
