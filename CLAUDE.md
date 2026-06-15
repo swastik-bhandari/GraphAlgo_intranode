@@ -5,11 +5,25 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # MPI Communication Model Comparison for Graph Algorithms
 
 ## Current status
-**Pre-implementation skeleton.** As of now the repo contains only this spec — no source,
-build system, tests, or `src/`/`include/`/`graphs/` directories yet, and it is not a git
-repo. The structure below is the *target*, not what exists. First implementation step:
-get **BFS + PageRank** correct across all 4 communication models (see implementation order
-under "The experiment matrix").
+**Graph layer in place; no algorithms yet.** Built so far:
+- CMake build (`graphio`, `graphdist` libs) + MPI smoke test (`hello_mpi`).
+- Matrix Market (`.mtx`) loader, serial CSR oracle (`serial/`), and the distributed graph
+  with 1D row partitioning (`graphs/`).
+- `partition_check` harness: prints per-rank vertex/edge counts and verifies the partition
+  covers every vertex exactly once. Committed test graph: `data/test_small.mtx`.
+
+Next implementation step: get **BFS + PageRank** correct across all 4 communication models
+(see implementation order under "The experiment matrix").
+
+### Loader / graph-layer assumptions (keep serial & distributed in sync)
+- Input must be a **square** Matrix Market `coordinate` matrix (treated as a graph).
+- **`symmetric`** symmetry => each stored `(i,j)` expands to directed edges `i→j` and `j→i`;
+  `general` is taken as already-directed. Expansion happens in one place
+  (`for_each_directed_edge`) so the serial oracle and distributed builder always agree.
+- **Self-loops (`i==j`) are dropped**; numeric values are parsed and ignored (topology only).
+- Edge ownership = owner of the **source** vertex. Neighbor lists are sorted ascending.
+- Simplification: every rank reads the whole file then keeps its owned edges. Fine for the
+  test graphs; parallel/striped I/O is a deferred optimization, not a correctness concern.
 
 ## What this project is
 A systematic empirical comparison of MPI communication models for distributed graph
@@ -45,7 +59,8 @@ across all 4 models first, then expand to the remaining algorithms.
 Build commands:
 ```
 cmake -S . -B build && cmake --build build -j
-mpirun -np 4 ./build/bfs --graph data/test_small.mtx
+mpirun -np 4 ./build/partition_check --graph data/test_small.mtx   # graph-layer check
+mpirun -np 4 ./build/bfs --graph data/test_small.mtx               # (future) algorithms
 ```
 
 ## Project structure (target)

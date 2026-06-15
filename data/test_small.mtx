@@ -1,0 +1,15 @@
+%%MatrixMarket matrix coordinate pattern symmetric
+% Small committed test graph for GraphAlgo_HPC.
+% Undirected, 8 vertices, 10 edges. Stored as lower triangle (row > col).
+% Degrees (1-based): 1:2 2:3 3:3 4:2 5:3 6:3 7:2 8:2  => sum 20 directed edges.
+8 8 10
+2 1
+3 1
+3 2
+4 2
+5 3
+5 4
+6 5
+7 6
+8 6
+8 7
