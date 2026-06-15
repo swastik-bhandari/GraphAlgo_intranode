@@ -1,0 +1,4 @@
+graph,n,edges_dir,max_deg,mean_deg,median_deg,gini
+delaunay_n15,32768,196548,18,5.9982,6.0,0.123070
+email-Enron,36692,367662,1383,10.0202,3.0,0.729844
+luxembourg_osm,114599,239332,6,2.0884,2,0.068521

@@ -1,0 +1,89 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+# MPI Communication Model Comparison for Graph Algorithms
+
+## Current status
+**Pre-implementation skeleton.** As of now the repo contains only this spec — no source,
+build system, tests, or `src/`/`include/`/`graphs/` directories yet, and it is not a git
+repo. The structure below is the *target*, not what exists. First implementation step:
+get **BFS + PageRank** correct across all 4 communication models (see implementation order
+under "The experiment matrix").
+
+## What this project is
+A systematic empirical comparison of MPI communication models for distributed graph
+algorithms. The deliverable is a **decision matrix**: which communication model wins for
+which algorithm × graph class × scale, validated by call-site-resolved MPI profiling.
+
+This is **algorithm engineering**, not algorithm design. We implement known algorithms
+with different system-level communication strategies and measure rigorously.
+
+## The experiment matrix
+**5 algorithms × 4 communication models.**
+
+Algorithms: BFS · PageRank · SSSP · Connected Components · Triangle Counting
+Communication models:
+1. Nonblocking point-to-point (baseline)
+2. One-sided RMA
+3. Neighborhood collectives
+4. RMA with active messages
+
+Implementation order (do NOT try all at once): get **BFS + PageRank** correct and working
+across all 4 models first, then expand to the remaining algorithms.
+
+## Tech stack & build
+- Language: **C++17**, MPI via the `mpicxx` wrapper.
+- Dev machine MPI: **MPICH 4.2.3** (implements MPI standard 4.1), compiler g++ 15.2.0.
+  Note: the MPI *implementation* is a recorded experimental variable — MPICH and OpenMPI
+  differ in RMA, active-message, and neighborhood-collective behavior/tuning, which is
+  exactly what this study measures. Always record the implementation + version with results.
+- Build: **CMake** (out-of-source: `build/`).
+- Run: `mpirun -np <N> ./build/<binary> <args>`.
+- Datasets: SuiteSparse (`.mtx`), SNAP edge lists, Graph500 generator.
+
+Build commands:
+```
+cmake -S . -B build && cmake --build build -j
+mpirun -np 4 ./build/bfs --graph data/test_small.mtx
+```
+
+## Project structure (target)
+```
+src/        algorithm implementations, one comm-model variant per algo
+include/
+graphs/     loaders (.mtx, SNAP, Graph500), distributed graph representation
+harness/    driver, config parsing, timing instrumentation
+profiling/  IPMPI integration (call-site resolution)
+serial/     serial reference implementations (the correctness oracle)
+tests/      correctness checks: distributed result == serial result
+data/        small test graphs (committed) + large graphs (gitignored)
+results/    raw timings + generated decision matrix
+```
+
+## NON-NEGOTIABLE RULES (read these every time)
+1. **Correctness before performance.** Every distributed algorithm must produce results
+   that exactly match the serial reference on small graphs before any timing work begins.
+2. **NEVER draw performance conclusions from single-node or oversubscribed runs.**
+   On one node, MPI uses shared-memory transport, which collapses the differences between
+   all four communication models — the exact thing we are measuring. Single-node timing is
+   meaningless for this study. If an interesting pattern appears locally, log it in
+   `results/HYPOTHESES.md` as a hypothesis to test on the real cluster — never as a result.
+3. **Valid timing requires a real multi-node cluster with an RDMA/low-latency interconnect**
+   (InfiniBand / EFA class). Cloud TCP/Ethernet distorts model rankings; note this in any
+   methodology text.
+4. **Profiling is the differentiator.** Call-site-resolved MPI profiling (IPMPI) is what
+   turns this from "numbers" into "explanatory characterization." Treat it as a first-class
+   feature, not an afterthought.
+
+## Decisions still open (flag, don't silently assume)
+- Graph partitioning scheme: start with **1D row partitioning** (simplest, standard for BFS
+  and PageRank); revisit 2D later if needed.
+- "RMA with active messages" is not first-class in the MPI standard — the concrete
+  implementation pattern needs an explicit design decision before coding that variant.
+
+## Conventions
+- Each algorithm exposes the same harness-facing interface so the driver can swap
+  comm-model variants without changing benchmark code.
+- Timing: measure communication and computation separately; record per-call-site where possible.
+- Keep large graph files out of git.

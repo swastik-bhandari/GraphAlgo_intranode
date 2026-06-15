@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG -no-pie -Wl,-rpath -Wl,/usr/local/mpich/lib -Wl,--enable-new-dtags -Wl,--dependency-file=CMakeFiles/test_pagerank.dir/link.d CMakeFiles/test_pagerank.dir/tests/test_pagerank.cpp.o -o test_pagerank  -Wl,-rpath,/usr/local/mpich/lib libalgorithms.a libgraphdist.a libgraphio.a /usr/local/mpich/lib/libmpicxx.so /usr/local/mpich/lib/libmpi.so

@@ -1,0 +1,12 @@
+/home/swastik/GraphAlgo_HPC/build-mpip/CMakeFiles/graphio.dir
+/home/swastik/GraphAlgo_HPC/build-mpip/CMakeFiles/graphdist.dir
+/home/swastik/GraphAlgo_HPC/build-mpip/CMakeFiles/algorithms.dir
+/home/swastik/GraphAlgo_HPC/build-mpip/CMakeFiles/hello_mpi.dir
+/home/swastik/GraphAlgo_HPC/build-mpip/CMakeFiles/partition_check.dir
+/home/swastik/GraphAlgo_HPC/build-mpip/CMakeFiles/benchmark.dir
+/home/swastik/GraphAlgo_HPC/build-mpip/CMakeFiles/test_bfs.dir
+/home/swastik/GraphAlgo_HPC/build-mpip/CMakeFiles/test_pagerank.dir
+/home/swastik/GraphAlgo_HPC/build-mpip/CMakeFiles/test_sssp.dir
+/home/swastik/GraphAlgo_HPC/build-mpip/CMakeFiles/test.dir
+/home/swastik/GraphAlgo_HPC/build-mpip/CMakeFiles/edit_cache.dir
+/home/swastik/GraphAlgo_HPC/build-mpip/CMakeFiles/rebuild_cache.dir

@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG -no-pie -Wl,-Bsymbolic-functions -Wl,--dependency-file=CMakeFiles/partition_check.dir/link.d CMakeFiles/partition_check.dir/harness/partition_check.cpp.o -o partition_check  -Wl,-rpath,/usr/lib/x86_64-linux-gnu/mpich/lib libgraphdist.a libgraphio.a /usr/lib/x86_64-linux-gnu/mpich/lib/libmpichcxx.so /usr/lib/x86_64-linux-gnu/mpich/lib/libmpich.so

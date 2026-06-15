@@ -1,0 +1,13 @@
+# run_meta — context for results/bench.csv  (generated 2026-06-17T10:24:23+05:45)
+host: swastik-Nitro-AN515-47
+cpu: AMD Ryzen 5 7535HS with Radeon Graphics
+physical_cores: 12 (12 threads w/ SMT)
+governor: powersave
+cur_MHz: 2395.437
+ram: 14Gi
+binding: --bind-to core (ucx) ; ranks: 2 4 6
+trials: 6  warmup: 1
+transports:
+  sock: 4.2.3 ch3 
+  ucx:  4.3.2 ch4 
+graphs: delaunay_n15 email-Enron luxembourg_osm

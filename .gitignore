@@ -1,0 +1,26 @@
+# Build output (out-of-source)
+/build/
+build/
+
+# Large graph datasets — keep small committed test graphs only (see CLAUDE.md).
+# Common large-graph formats: ignore everywhere, then re-allow data/test_*.
+*.mtx
+*.edges
+*.graph
+*.el
+*.bin
+!data/test_*.mtx
+!data/test_*.edges
+
+# Profiling / results raw output (keep generated decision matrix + HYPOTHESES.md)
+results/*.csv
+results/*.log
+results/raw/
+!results/HYPOTHESES.md
+
+# Editor / OS cruft
+*.o
+*.swp
+.DS_Store
+compile_commands.json
+.cache/

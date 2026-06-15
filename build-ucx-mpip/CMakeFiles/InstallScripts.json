@@ -1,0 +1,7 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/swastik/GraphAlgo_HPC/build-ucx-mpip/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

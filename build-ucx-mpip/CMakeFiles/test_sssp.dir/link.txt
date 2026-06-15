@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG -no-pie -Wl,-Bsymbolic-functions -Wl,--dependency-file=CMakeFiles/test_sssp.dir/link.d CMakeFiles/test_sssp.dir/tests/test_sssp.cpp.o -o test_sssp  -Wl,-rpath,/usr/lib/x86_64-linux-gnu/mpich/lib libalgorithms.a libgraphdist.a libgraphio.a /usr/lib/x86_64-linux-gnu/mpich/lib/libmpichcxx.so /usr/lib/x86_64-linux-gnu/mpich/lib/libmpich.so
