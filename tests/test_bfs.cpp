@@ -16,10 +16,19 @@ using namespace gah;
 
 namespace {
 
-std::string parse_graph_arg(int argc, char** argv) {
+std::string parse_opt(int argc, char** argv, const std::string& flag,
+                      const std::string& fallback) {
     for (int i = 1; i + 1 < argc; ++i)
-        if (std::string(argv[i]) == "--graph") return argv[i + 1];
-    return "data/test_small.mtx";
+        if (std::string(argv[i]) == flag) return argv[i + 1];
+    return fallback;
+}
+
+// Same harness-facing signature for every comm-model => selectable by name.
+BfsVariant select_variant(const std::string& name) {
+    if (name == "p2p") return &bfs_p2p;
+    if (name == "rma") return &bfs_rma;
+    if (name == "neighbor") return &bfs_neighbor;
+    return nullptr;
 }
 
 }  // namespace
@@ -30,7 +39,17 @@ int main(int argc, char** argv) {
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
     MPI_Comm_size(MPI_COMM_WORLD, &size);
 
-    const std::string path = parse_graph_arg(argc, argv);
+    const std::string path = parse_opt(argc, argv, "--graph",
+                                       "data/test_small.mtx");
+    const std::string variant_name = parse_opt(argc, argv, "--variant", "p2p");
+    const BfsVariant bfs = select_variant(variant_name);
+    if (bfs == nullptr) {
+        if (rank == 0)
+            std::printf("FAIL: unknown --variant '%s'\n", variant_name.c_str());
+        MPI_Finalize();
+        return 1;
+    }
+
     DistributedGraph g = load_distributed_mtx(path, MPI_COMM_WORLD);
 
     // Serial oracle on the root only.
@@ -53,7 +72,7 @@ int main(int argc, char** argv) {
     int all_ok = 1;
 
     for (const VertexId s : sources) {
-        std::vector<VertexId> ldist = bfs_p2p(g, s);
+        std::vector<VertexId> ldist = bfs(g, s);
 
         std::vector<VertexId> gdist;
         if (rank == 0) gdist.resize(static_cast<std::size_t>(g.global_n));
@@ -81,7 +100,7 @@ int main(int argc, char** argv) {
 
     MPI_Bcast(&all_ok, 1, MPI_INT, 0, MPI_COMM_WORLD);
     if (rank == 0)
-        std::printf("%s\n",
+        std::printf("[variant=%s] %s\n", variant_name.c_str(),
                     all_ok ? "PASS: distributed BFS matches serial reference"
                            : "FAIL: see mismatches above");
 

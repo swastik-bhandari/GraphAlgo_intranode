@@ -7,19 +7,25 @@
 
 namespace gah {
 
-// Distributed level-synchronous BFS over the 1D row partition, using the
-// NONBLOCKING POINT-TO-POINT communication model (the baseline, comm-model 1
-// in CLAUDE.md). Frontier vertices destined for remote owners are exchanged
-// with MPI_Isend/MPI_Irecv each level.
-//
-// Returns the distance array for LOCALLY OWNED vertices (size g.local_n,
-// indexed by local id = global_id - g.vbegin); -1 for unreachable. The
-// distance of global vertex v is held by owner(v).
-//
-// Note (CLAUDE.md RULE 2): per-level size negotiation and termination use
-// small collectives (Alltoall of counts, Allreduce for the global frontier
-// size); the model under study is how the frontier *payload* moves, which here
-// is point-to-point. No timing is drawn from this — correctness only for now.
+// All distributed BFS variants share this harness-facing signature so the
+// driver/tests can swap communication models without changing call sites.
+//   in:  1D-partitioned graph + global source vertex id
+//   out: distance array for LOCALLY OWNED vertices (size g.local_n, indexed by
+//        local id = global_id - g.vbegin); -1 for unreachable. dist[source]==0.
+using BfsVariant = std::vector<VertexId> (*)(const DistributedGraph&, VertexId);
+
+// Comm-model 1 — nonblocking point-to-point baseline (Isend/Irecv per level;
+// Alltoall for size negotiation, Allreduce for termination).
 std::vector<VertexId> bfs_p2p(const DistributedGraph& g, VertexId source);
+
+// Comm-model 2 — one-sided RMA. Each rank exposes a per-level "inbox" window;
+// remote discoveries are pushed with MPI_Accumulate(MPI_BOR) inside fence
+// epochs. No explicit size negotiation (the point of one-sided).
+std::vector<VertexId> bfs_rma(const DistributedGraph& g, VertexId source);
+
+// Comm-model 3 — neighborhood collectives. A distributed-graph communicator is
+// built once over the static process-adjacency, then each level exchanges the
+// frontier with MPI_Neighbor_alltoall(v).
+std::vector<VertexId> bfs_neighbor(const DistributedGraph& g, VertexId source);
 
 }  // namespace gah

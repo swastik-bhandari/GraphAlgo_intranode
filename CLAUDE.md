@@ -10,13 +10,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Matrix Market (`.mtx`) loader, serial CSR oracle (`serial/`), and the distributed graph
   with 1D row partitioning (`graphs/`).
 - `partition_check` harness: per-rank vertex/edge counts; verifies exact coverage.
-- **Serial BFS** (`serial/serial_bfs.*`) and **distributed BFS, nonblocking p2p baseline**
-  (`src/bfs_p2p.cpp`, comm-model 1). Level-synchronous; frontier payload moves via
-  Isend/Irecv; per-level size negotiation = Alltoall, termination = Allreduce.
-- `tests/test_bfs.cpp` asserts distributed BFS == serial reference. Run via `ctest`
-  (passes on 1/3/4 ranks).
+- **Serial BFS** (`serial/serial_bfs.*`) and **3 distributed BFS comm-models**, all sharing
+  one harness-facing signature (`BfsVariant` in `include/distributed_bfs.hpp`), so they are
+  swappable by name:
+  - `src/bfs_p2p.cpp` — model 1, nonblocking p2p (Isend/Irecv; Alltoall sizes).
+  - `src/bfs_rma.cpp` — model 2, one-sided RMA (per-level inbox window, MPI_Accumulate/BOR
+    inside fence epochs; no size negotiation).
+  - `src/bfs_neighbor.cpp` — model 3, neighborhood collectives (static dist-graph comm built
+    once via MPI_Dist_graph_create_adjacent; Neighbor_alltoall(v) per level).
+  - All use Allreduce only for termination (control flow, not the payload path).
+- `tests/test_bfs.cpp` (selectable via `--variant p2p|rma|neighbor`) asserts each model ==
+  serial reference. `ctest` runs one test per model; all pass on 1/3/4 ranks.
 
-Next: remaining BFS comm-models (RMA, neighborhood collectives, RMA+active-messages),
+Next: BFS comm-model 4 (RMA + active messages — needs the design decision flagged below),
 then PageRank across all 4 (see implementation order under "The experiment matrix").
 
 ### Loader / graph-layer assumptions (keep serial & distributed in sync)

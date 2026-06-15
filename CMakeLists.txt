@@ -37,8 +37,14 @@ add_library(graphdist STATIC graphs/distributed_graph.cpp)
 target_link_libraries(graphdist PUBLIC graphio MPI::MPI_CXX)
 
 # --- Algorithms ----------------------------------------------------------
-# One comm-model variant per source file. bfs_p2p = nonblocking p2p baseline.
-add_library(algorithms STATIC src/bfs_p2p.cpp)
+# One comm-model variant per source file (same harness-facing signature).
+#   bfs_p2p      = comm-model 1, nonblocking point-to-point baseline
+#   bfs_rma      = comm-model 2, one-sided RMA
+#   bfs_neighbor = comm-model 3, neighborhood collectives
+add_library(algorithms STATIC
+  src/bfs_p2p.cpp
+  src/bfs_rma.cpp
+  src/bfs_neighbor.cpp)
 target_link_libraries(algorithms PUBLIC graphdist)
 
 # --- Smoke-test binary ---------------------------------------------------
@@ -61,9 +67,14 @@ target_link_libraries(test_bfs PRIVATE algorithms)
 # Correctness tests run multi-rank locally; valid for correctness, NOT timing
 # (CLAUDE.md RULE 2). MPICH/Hydra oversubscribes cores by default.
 find_program(MPIEXEC_EXECUTABLE NAMES mpirun mpiexec REQUIRED)
-add_test(NAME bfs_matches_serial
-  COMMAND ${MPIEXEC_EXECUTABLE} -np 4
-          $<TARGET_FILE:test_bfs> --graph ${TEST_GRAPH})
+
+# One correctness test per BFS comm-model; each asserts == serial reference.
+foreach(variant p2p rma neighbor)
+  add_test(NAME bfs_${variant}_matches_serial
+    COMMAND ${MPIEXEC_EXECUTABLE} -np 4
+            $<TARGET_FILE:test_bfs> --graph ${TEST_GRAPH} --variant ${variant})
+endforeach()
+
 add_test(NAME partition_coverage
   COMMAND ${MPIEXEC_EXECUTABLE} -np 4
           $<TARGET_FILE:partition_check> --graph ${TEST_GRAPH})
