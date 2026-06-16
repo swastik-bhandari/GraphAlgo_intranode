@@ -70,6 +70,13 @@ mechanisms in place, no valid results yet — RULE 2).** Built so far:
     one host) and prints a prominent NOT-VALID-RESULT warning + tags every CSV row
     `single_node=1`. `results/HYPOTHESES.md` exists for logging single-node patterns.
   - Warmup + repeated trials; records max-over-ranks (slowest-rank) total/comm/compute.
+  - **Results pipeline**: `scripts/run_sweep.sh` runs the full algorithm×model sweep into
+    `results/bench.csv`; `scripts/aggregate_results.py` (pandas+matplotlib) produces
+    `results/generated/{summary.csv, decision_matrix.md, plots/*.png}`. If ANY input row is
+    `single_node=1` the aggregator hard-watermarks every artifact "MECHANISM CHECK — NOT VALID
+    (RULE 2)" and the decision matrix is pipeline-validation only. `results/generated/` is
+    gitignored; a real (cluster) decision matrix is promoted out of it and committed
+    deliberately. Two single-node patterns are already logged as H-001/H-002 in HYPOTHESES.md.
 
 - **Call-site MPI profiling** (Phase 8, the differentiator) via **LLNL mpiP** — we chose
   mpiP over IPMPI (better maintained, its core feature is exactly per-call-site resolution).

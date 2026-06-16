@@ -30,5 +30,31 @@ When the harness (single-node) shows a pattern worth investigating, add an entry
 
 ## Open hypotheses
 
-_(none yet — populate from single-node mechanism checks; promote to results
-only after confirmation on a real multi-node RDMA cluster.)_
+### H-001  RMA + active-messages (model 4) is consistently the slowest on a single node
+- Observed: across BFS, PageRank, and SSSP (4 ranks, MPICH 4.2.3 ch3:sock, one
+  host, via `scripts/run_sweep.sh`), `am` has the highest median wall time of
+  the four models — ~3x the `p2p`/`neighbor` baseline (e.g. SSSP: am 2.7e-3 s vs
+  p2p 5.2e-4 s). `p2p` shows ~99% comm; the RMA-based models (`rma`, `am`) show
+  more compute-side time and `am` the most total.
+- Why it might be an artifact: model 4 does per-message `Fetch_and_op` + `Put` +
+  `flush_local` and two `Barrier`s per round/iteration. With no network latency
+  to amortize (single host = loopback/shared mem), that fixed per-message and
+  per-round synchronization overhead dominates — exactly the regime RULE 2 warns
+  is unrepresentative. On RDMA the one-sided ops should overlap and the ranking
+  may invert or compress.
+- Cluster test to confirm/refute: same sweep on ≥2 nodes over InfiniBand/EFA;
+  compare am-vs-p2p wall AND the mpiP per-call-site breakdown (is the cost in
+  `Fetch_and_op`/`Put` or in the `Barrier`s?). Vary ranks/node to separate
+  intra- vs inter-node effects.
+- Status: open (single-node only).
+
+### H-002  Winning model is algorithm-dependent even on a single node
+- Observed: same sweep — `p2p` wins BFS and SSSP, but `neighbor` wins PageRank
+  (neighbor 5.1e-3 s vs p2p 6.0e-3 s on the directed graph). Suggestive that the
+  per-iteration dense-ish exchange of PageRank favors the static neighbor
+  topology while the sparse frontier of BFS/SSSP favors plain p2p.
+- Why it might be an artifact: tiny graphs (6–8 vertices), single node; the
+  decision matrix here is watermarked NOT VALID.
+- Cluster test to confirm/refute: real graphs (SuiteSparse / Graph500) at scale
+  on the cluster; check whether the algorithm×model winner pattern persists.
+- Status: open (single-node only).

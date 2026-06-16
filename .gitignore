@@ -21,6 +21,10 @@ results/*.csv
 results/*.log
 results/*.mpiP
 results/raw/
+# Generated aggregates/plots — regenerate via scripts/aggregate_results.py.
+# Single-node output is mechanism-only (RULE 2); a real decision matrix from
+# cluster data can be promoted out of here and committed deliberately.
+results/generated/
 !results/HYPOTHESES.md
 
 # Editor / OS cruft
