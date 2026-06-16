@@ -86,6 +86,7 @@ std::vector<VertexId> bfs_am(const DistributedGraph& g, VertexId source) {
                     MPI_Win_flush_local(r, win_head);  // slot now valid
                     MPI_Put(&v, 1, MPI_INT64_T, r, slot, 1, MPI_INT64_T,
                             win_box);
+                    MPI_Win_flush_local(r, win_box);  // v consumed; safe to reuse
                 }
             }
         }

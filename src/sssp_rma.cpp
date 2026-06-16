@@ -47,7 +47,14 @@ std::vector<Weight> sssp_rma(const DistributedGraph& g, VertexId source) {
             }
         };
 
-        MPI_Win_fence(0, win);  // open: only remote MIN-accumulates this epoch
+        // Scan the frontier first: apply local relaxations immediately and
+        // STAGE remote proposals. The origin buffer of an MPI_Accumulate must
+        // stay valid + unmodified until the epoch closes (MPICH/UCX reads it
+        // lazily at the fence), so the value must outlive the loop iteration —
+        // a per-iteration local would be reused before the fence. We hold the
+        // values in `outbox` for the whole epoch and accumulate from there.
+        struct Acc { int rank; MPI_Aint disp; Weight nd; };
+        std::vector<Acc> outbox;
         for (const VertexId u : frontier) {
             const VertexId lu = g.to_local(u);
             const Weight du = dist[lu];
@@ -60,11 +67,15 @@ std::vector<Weight> sssp_rma(const DistributedGraph& g, VertexId source) {
                 } else {
                     const MPI_Aint disp =
                         static_cast<MPI_Aint>(v - block_begin(g.global_n, P, r));
-                    MPI_Accumulate(&nd, 1, MPI_INT64_T, r, disp, 1, MPI_INT64_T,
-                                   MPI_MIN, win);
+                    outbox.push_back({r, disp, nd});
                 }
             }
         }
+
+        MPI_Win_fence(0, win);  // open: only remote MIN-accumulates this epoch
+        for (const Acc& a : outbox)
+            MPI_Accumulate(&a.nd, 1, MPI_INT64_T, a.rank, a.disp, 1, MPI_INT64_T,
+                           MPI_MIN, win);
         MPI_Win_fence(0, win);  // close: all MIN-accumulates have landed
 
         // Relax against proposals delivered into my inbox by remote ranks.

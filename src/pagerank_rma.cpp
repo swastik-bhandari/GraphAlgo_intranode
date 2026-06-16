@@ -41,7 +41,13 @@ std::vector<double> pagerank_rma(const DistributedGraph& g, double damping,
             }
         }
 
-        MPI_Win_fence(0, win);  // open: only remote contributions in this epoch
+        // Stage remote contributions BEFORE opening the epoch: an MPI_Accumulate
+        // origin buffer must stay valid + unmodified until the fence closes
+        // (MPICH/UCX reads it lazily), so a per-iteration local `contrib` would
+        // be reused before its accumulate fires. Hold the values in `outbox` for
+        // the whole epoch and accumulate from there.
+        struct Acc { int rank; MPI_Aint disp; double contrib; };
+        std::vector<Acc> outbox;
         for (VertexId lu = 0; lu < g.local_n; ++lu) {
             const VertexId deg = g.degree_local(lu);
             if (deg == 0) continue;
@@ -52,11 +58,15 @@ std::vector<double> pagerank_rma(const DistributedGraph& g, double damping,
                 if (r != g.rank) {
                     const MPI_Aint disp =
                         static_cast<MPI_Aint>(v - block_begin(g.global_n, P, r));
-                    MPI_Accumulate(&contrib, 1, MPI_DOUBLE, r, disp, 1,
-                                   MPI_DOUBLE, MPI_SUM, win);
+                    outbox.push_back({r, disp, contrib});
                 }
             }
         }
+
+        MPI_Win_fence(0, win);  // open: only remote contributions in this epoch
+        for (const Acc& a : outbox)
+            MPI_Accumulate(&a.contrib, 1, MPI_DOUBLE, a.rank, a.disp, 1,
+                           MPI_DOUBLE, MPI_SUM, win);
         MPI_Win_fence(0, win);  // close: all accumulates landed
 
         rank = next;
