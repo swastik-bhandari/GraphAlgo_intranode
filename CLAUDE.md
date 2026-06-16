@@ -6,8 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current status
 **Graph layer + BFS + PageRank across all 4 comm-models + config-driven benchmark
-harness (correctness verified; timing mechanism in place, no valid results yet —
-RULE 2).** Built so far:
+harness + mpiP call-site profiling (correctness verified; timing/profiling
+mechanisms in place, no valid results yet — RULE 2).** Built so far:
 - CMake build (`graphio`, `graphdist`, `algorithms` libs) + MPI smoke test (`hello_mpi`).
 - Matrix Market (`.mtx`) loader, serial CSR oracle (`serial/`), and the distributed graph
   with 1D row partitioning (`graphs/`).
@@ -57,8 +57,26 @@ RULE 2).** Built so far:
     `single_node=1`. `results/HYPOTHESES.md` exists for logging single-node patterns.
   - Warmup + repeated trials; records max-over-ranks (slowest-rank) total/comm/compute.
 
-Next: **Phase 8 — IPMPI profiling** (call-site-resolved MPI cost; the project differentiator),
-then SSSP / Connected Components / Triangle Counting, then the decision matrix from `results/`.
+- **Call-site MPI profiling** (Phase 8, the differentiator) via **LLNL mpiP** — we chose
+  mpiP over IPMPI (better maintained, its core feature is exactly per-call-site resolution).
+  See `profiling/README.md` for the full story; key points:
+  - Built from source by `scripts/build_mpiP.sh` (reproducible). Three local adaptations the
+    script captures: `--disable-mpi-partitioned` (MPICH 4.2.3 const-array clash), compile
+    mpiP's one Fortran helper against the system MPICH `mpif.h` (our MPICH is
+    `--disable-fortran`), and **add neighborhood-collective wrappers** (mpiP omits
+    `MPI_Neighbor_alltoall(v)`, which comm-model 3 needs).
+  - `cmake -DUSE_MPIP=ON` (separate `build-mpip/` tree) swaps the Phase-7 PMPI shim for mpiP
+    (both are PMPI tools — only one per build), compiles the whole program `-g -no-pie`, and
+    the driver brackets the timed region with `MPI_Pcontrol` + sets `MPIP="-f results"`.
+  - Run via `scripts/run_mpiP.sh` (uses `setarch -R` to disable ASLR; without it the mpiP
+    collector can't resolve non-collector ranks' shared-lib addresses). Verified: all 8
+    algorithm×model combos resolve every MPI call site to `file:line`, 0 unknown, on 4 ranks.
+  - `third_party/` and `build-mpip/` are gitignored; rebuild via the scripts.
+
+Next: **SSSP · Connected Components · Triangle Counting** — each one prompt, same pattern as
+PageRank (serial oracle + 4 comm-model variants + per-variant correctness test). Then generate
+the decision matrix from `results/`. All correctness is single-node; valid timing/profiling
+*rankings* still require the multi-node RDMA cluster (RULE 2/3).
 
 ### Loader / graph-layer assumptions (keep serial & distributed in sync)
 - Input must be a **square** Matrix Market `coordinate` matrix (treated as a graph).

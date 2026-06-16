@@ -25,6 +25,20 @@ include_directories(
   ${CMAKE_SOURCE_DIR}/graphs
   ${CMAKE_SOURCE_DIR}/serial)
 
+# --- mpiP call-site profiling build (Phase 8) ----------------------------
+# When ON, link the benchmark against LLNL mpiP (see the benchmark section).
+# mpiP resolves each MPI call's PC to file:line via libbfd against the on-disk
+# binary, so the WHOLE program must carry debug info (-g) and load at a fixed
+# address (-no-pie) — PIE + ASLR would give every rank a different base and
+# leave algorithm-library call sites unresolved. These must precede the library
+# targets, hence the option lives here.
+option(USE_MPIP "Profile the benchmark with LLNL mpiP (call-site MPI profiling) \
+instead of the built-in PMPI comm-timer shim" OFF)
+if(USE_MPIP)
+  add_compile_options(-g)
+  add_link_options(-no-pie)
+endif()
+
 # --- Graph layer ---------------------------------------------------------
 # graphio: file parsing + serial CSR oracle & serial algorithms (no MPI).
 add_library(graphio STATIC
@@ -67,13 +81,38 @@ target_link_libraries(partition_check PRIVATE graphdist)
 
 # --- Benchmark driver ----------------------------------------------------
 # Config-driven: runs any algorithm x comm-model, separating communication from
-# computation time. comm_profiler.cpp is compiled INTO the executable so its
-# PMPI wrappers (strong MPI_* symbols) override the library's at link time.
-# NOTE: this coarse PMPI shim and IPMPI (Phase 8) both use PMPI, so only one may
-# be linked per build; the benchmark uses the shim until IPMPI is integrated.
-add_executable(benchmark harness/benchmark.cpp harness/comm_profiler.cpp)
+# computation time.
+#
+# Two mutually exclusive profiling backends (both are PMPI tools, so only one
+# can intercept MPI per build):
+#   USE_MPIP=OFF (default): compile harness/comm_profiler.cpp INTO the exe; its
+#     PMPI wrappers override MPI_* at link time and give a coarse comm/compute
+#     split (Phase 7).
+#   USE_MPIP=ON: link LLNL mpiP for CALL-SITE-RESOLVED MPI profiling (Phase 8).
+#     mpiP writes a per-call-site report at MPI_Finalize. The whole program is
+#     built -g / -no-pie (set above) so PCs decode to file:line. The driver
+#     brackets the timed region with MPI_Pcontrol so the report covers the
+#     algorithm only.
+if(USE_MPIP)
+  set(MPIP_ROOT "${CMAKE_SOURCE_DIR}/third_party/mpiP/install"
+      CACHE PATH "mpiP install prefix")
+  find_library(MPIP_LIB mpiP HINTS ${MPIP_ROOT}/lib REQUIRED)
+  find_library(BFD_LIB bfd REQUIRED)       # mpiP: address -> source lookup
+  find_library(UNWIND_LIB unwind REQUIRED) # mpiP: stack unwinding
+  add_executable(benchmark harness/benchmark.cpp)
+  target_compile_definitions(benchmark PRIVATE USE_MPIP=1)
+  # mpiP must precede the MPI library on the link line and must survive
+  # --as-needed (the exe references it only via PMPI weak-symbol overrides);
+  # -rdynamic exports symbols so call sites in the exe resolve.
+  target_link_options(benchmark PRIVATE -Wl,--no-as-needed -rdynamic)
+  target_link_libraries(benchmark PRIVATE ${MPIP_LIB} ${BFD_LIB} ${UNWIND_LIB}
+                        algorithms)
+  message(STATUS "benchmark: mpiP call-site profiling ENABLED (${MPIP_LIB})")
+else()
+  add_executable(benchmark harness/benchmark.cpp harness/comm_profiler.cpp)
+  target_link_libraries(benchmark PRIVATE algorithms)
+endif()
 target_include_directories(benchmark PRIVATE ${CMAKE_SOURCE_DIR}/harness)
-target_link_libraries(benchmark PRIVATE algorithms)
 
 # --- Tests (correctness only; run via ctest) -----------------------------
 enable_testing()

@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <filesystem>
 #include <string>
@@ -137,6 +138,11 @@ std::string mpi_library() {
 }  // namespace
 
 int main(int argc, char** argv) {
+#ifdef USE_MPIP
+    // mpiP reads the MPIP env var at MPI_Init; -f routes its call-site report
+    // into results/ instead of the cwd. Do not overwrite a user-set MPIP.
+    setenv("MPIP", "-f results", 0);
+#endif
     MPI_Init(&argc, &argv);
     int rank = 0, nranks = 0;
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
@@ -185,6 +191,12 @@ int main(int argc, char** argv) {
         }
     }
 
+    // Pause MPI profiling during graph load + warmup so an mpiP-profiled build
+    // attributes call-site cost to the measured algorithm only. MPI_Pcontrol is
+    // standard MPI; mpiP interprets it (0=off, 1=on) and stock MPICH ignores it,
+    // so this is a safe no-op in the default (PMPI-shim) build.
+    MPI_Pcontrol(0);
+
     DistributedGraph g = load_distributed_mtx(c.graph, MPI_COMM_WORLD);
 
     // Validate algorithm/model up front with a dry run (also serves as proof the
@@ -221,14 +233,23 @@ int main(int argc, char** argv) {
     std::vector<double> wall_trials;
     double sum_comm = 0.0, sum_compute = 0.0;
 
+    MPI_Pcontrol(1);  // resume profiling for the timed region (mpiP build)
     for (int t = 0; t < c.trials; ++t) {
         MPI_Barrier(MPI_COMM_WORLD);
+#ifndef USE_MPIP
         gah::bench::comm_timer_start();
+#endif
         const double t0 = MPI_Wtime();
         run_once(c, g, &sink);
         const double total = MPI_Wtime() - t0;
+#ifndef USE_MPIP
         gah::bench::comm_timer_stop();
         const double comm = gah::bench::comm_seconds;
+#else
+        // mpiP records communication per call site in its own report; the CSV
+        // comm column is left 0 here so the two artifacts are not conflated.
+        const double comm = 0.0;
+#endif
         const double compute = std::max(0.0, total - comm);
 
         // Reduce to the slowest-rank figures (wall time is max-over-ranks).
@@ -251,6 +272,7 @@ int main(int argc, char** argv) {
                              mcompute, pct);
         }
     }
+    MPI_Pcontrol(0);  // stop profiling; mpiP report covers the timed region only
 
     if (rank == 0) {
         if (csv) std::fclose(csv);
@@ -262,9 +284,14 @@ int main(int argc, char** argv) {
         mean /= wall_trials.size();
         std::printf("trials=%zu  wall(s): min=%.6e median=%.6e mean=%.6e\n",
                     wall_trials.size(), mn, md, mean);
+#ifdef USE_MPIP
+        std::printf("comm/compute split: see the mpiP call-site report "
+                    "(results/benchmark.*.mpiP), written at MPI_Finalize.\n");
+#else
         std::printf("mean split: comm=%.6e  compute=%.6e  (comm %.1f%% of total)\n",
                     sum_comm / c.trials, sum_compute / c.trials,
                     mean > 0 ? 100.0 * (sum_comm / c.trials) / mean : 0.0);
+#endif
         std::printf("wrote raw trials -> %s\n", c.out.c_str());
         if (single_node)
             std::printf("REMINDER: single-node => mechanism check only, NOT a "

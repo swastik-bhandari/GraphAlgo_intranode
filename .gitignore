@@ -1,6 +1,10 @@
 # Build output (out-of-source)
 /build/
 build/
+build-mpip/
+
+# External tools built from source (rebuild via scripts/build_mpiP.sh)
+third_party/
 
 # Large graph datasets — keep small committed test graphs only (see CLAUDE.md).
 # Common large-graph formats: ignore everywhere, then re-allow data/test_*.
@@ -15,6 +19,7 @@ build/
 # Profiling / results raw output (keep generated decision matrix + HYPOTHESES.md)
 results/*.csv
 results/*.log
+results/*.mpiP
 results/raw/
 !results/HYPOTHESES.md
 
