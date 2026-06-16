@@ -26,6 +26,7 @@
 #include "distributed_bfs.hpp"
 #include "distributed_graph.hpp"
 #include "distributed_pagerank.hpp"
+#include "distributed_sssp.hpp"
 
 using namespace gah;
 using gah::bench::Config;
@@ -118,6 +119,17 @@ bool run_once(const Config& c, const DistributedGraph& g, volatile double* sink)
         if (!f) return false;
         std::vector<double> r = f(g, c.damping, c.iters);
         if (!r.empty()) *sink += r[0];
+        return true;
+    }
+    if (c.algorithm == "sssp") {
+        SsspVariant f = c.model == "p2p"        ? &sssp_p2p
+                        : c.model == "rma"      ? &sssp_rma
+                        : c.model == "neighbor" ? &sssp_neighbor
+                        : c.model == "am"       ? &sssp_am
+                                                : nullptr;
+        if (!f) return false;
+        std::vector<Weight> d = f(g, c.source);
+        if (!d.empty()) *sink += static_cast<double>(d[0]);
         return true;
     }
     return false;

@@ -24,7 +24,7 @@ inline void comm_timer_stop() { enabled = false; }
 // One benchmark run's parameters. Parsed from a key=value config file with
 // optional --key value CLI overrides (CLI wins).
 struct Config {
-    std::string algorithm = "bfs";       // bfs | pagerank
+    std::string algorithm = "bfs";       // bfs | pagerank | sssp
     std::string model = "p2p";           // p2p | rma | neighbor | am
     std::string graph = "data/test_small.mtx";
     std::string out = "results/bench.csv";  // CSV appended to (created if new)

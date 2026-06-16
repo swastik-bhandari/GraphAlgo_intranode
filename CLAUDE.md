@@ -5,8 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # MPI Communication Model Comparison for Graph Algorithms
 
 ## Current status
-**Graph layer + BFS + PageRank across all 4 comm-models + config-driven benchmark
-harness + mpiP call-site profiling (correctness verified; timing/profiling
+**Graph layer + BFS + PageRank + SSSP across all 4 comm-models + config-driven
+benchmark harness + mpiP call-site profiling (correctness verified; timing/profiling
 mechanisms in place, no valid results yet — RULE 2).** Built so far:
 - CMake build (`graphio`, `graphdist`, `algorithms` libs) + MPI smoke test (`hello_mpi`).
 - Matrix Market (`.mtx`) loader, serial CSR oracle (`serial/`), and the distributed graph
@@ -41,6 +41,20 @@ mechanisms in place, no valid results yet — RULE 2).** Built so far:
 - `tests/test_pagerank.cpp` (`--variant`, `--damping`, `--iters`) compares the gathered rank
   vector to the serial oracle within tolerance on the **directed** graph `data/test_directed.mtx`
   (has a dangling vertex). `ctest` runs one test per model; all pass on 1/3/4 ranks (max|err|=0).
+- **Serial SSSP** (`serial/serial_sssp.*`, Dijkstra oracle) and **all 4 distributed SSSP
+  comm-models**, sharing `SsspVariant` (`include/distributed_sssp.hpp`). SSSP is weighted BFS:
+  label-correcting Bellman-Ford with an active frontier; each variant mirrors the matching BFS
+  comm-model with the discovery test replaced by a distance-improvement (MIN) test.
+  - Edge weights come from `edge_weight(u,v)` (`include/edge_weight.hpp`) — deterministic from
+    the two GLOBAL endpoint ids (range [1,16], symmetric), so serial and distributed agree by
+    construction. Our `.mtx` test graphs are `pattern` (topology-only loader), so this is how
+    SSSP becomes genuinely weighted without changing the graph layer. Integer weights => EXACT
+    correctness comparison (like BFS), not tolerance (like PageRank).
+  - `sssp_rma.cpp` uses MPI_Accumulate(**MPI_MIN**) into a per-vertex inbox window (the SSSP
+    analogue of BFS's BOR and PageRank's SUM). `sssp_am.cpp` mailbox carries `SsspMsg{v,d}`,
+    drained + MIN-applied each round. `sssp_neighbor.cpp` reuses the null-buffer guard.
+- `tests/test_sssp.cpp` (`--variant`) asserts exact match vs the Dijkstra oracle on the
+  symmetric test graph; `ctest` runs one test per model. All pass on 1/3/4 ranks, both graphs.
 
 - **Benchmark harness** (`harness/benchmark.cpp`, target `benchmark`): config-driven driver
   that runs any algorithm × any comm-model and appends raw per-trial results to a CSV under
@@ -73,10 +87,11 @@ mechanisms in place, no valid results yet — RULE 2).** Built so far:
     algorithm×model combos resolve every MPI call site to `file:line`, 0 unknown, on 4 ranks.
   - `third_party/` and `build-mpip/` are gitignored; rebuild via the scripts.
 
-Next: **SSSP · Connected Components · Triangle Counting** — each one prompt, same pattern as
-PageRank (serial oracle + 4 comm-model variants + per-variant correctness test). Then generate
-the decision matrix from `results/`. All correctness is single-node; valid timing/profiling
-*rankings* still require the multi-node RDMA cluster (RULE 2/3).
+Next: **Connected Components · Triangle Counting** — each one prompt, same pattern (serial
+oracle + 4 comm-model variants + per-variant correctness test; the benchmark driver's
+`run_once` and the mpiP build pick them up for free). Then generate the decision matrix from
+`results/`. All correctness is single-node; valid timing/profiling *rankings* still require the
+multi-node RDMA cluster (RULE 2/3).
 
 ### Loader / graph-layer assumptions (keep serial & distributed in sync)
 - Input must be a **square** Matrix Market `coordinate` matrix (treated as a graph).
