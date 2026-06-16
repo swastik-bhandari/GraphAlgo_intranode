@@ -65,6 +65,16 @@ target_link_libraries(hello_mpi PRIVATE MPI::MPI_CXX)
 add_executable(partition_check harness/partition_check.cpp)
 target_link_libraries(partition_check PRIVATE graphdist)
 
+# --- Benchmark driver ----------------------------------------------------
+# Config-driven: runs any algorithm x comm-model, separating communication from
+# computation time. comm_profiler.cpp is compiled INTO the executable so its
+# PMPI wrappers (strong MPI_* symbols) override the library's at link time.
+# NOTE: this coarse PMPI shim and IPMPI (Phase 8) both use PMPI, so only one may
+# be linked per build; the benchmark uses the shim until IPMPI is integrated.
+add_executable(benchmark harness/benchmark.cpp harness/comm_profiler.cpp)
+target_include_directories(benchmark PRIVATE ${CMAKE_SOURCE_DIR}/harness)
+target_link_libraries(benchmark PRIVATE algorithms)
+
 # --- Tests (correctness only; run via ctest) -----------------------------
 enable_testing()
 set(TEST_GRAPH ${CMAKE_SOURCE_DIR}/data/test_small.mtx)

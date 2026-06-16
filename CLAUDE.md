@@ -5,8 +5,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # MPI Communication Model Comparison for Graph Algorithms
 
 ## Current status
-**Graph layer + BFS + PageRank done across all 4 comm-models (correctness only, no
-timing yet).** Built so far:
+**Graph layer + BFS + PageRank across all 4 comm-models + config-driven benchmark
+harness (correctness verified; timing mechanism in place, no valid results yet —
+RULE 2).** Built so far:
 - CMake build (`graphio`, `graphdist`, `algorithms` libs) + MPI smoke test (`hello_mpi`).
 - Matrix Market (`.mtx`) loader, serial CSR oracle (`serial/`), and the distributed graph
   with 1D row partitioning (`graphs/`).
@@ -41,10 +42,23 @@ timing yet).** Built so far:
   vector to the serial oracle within tolerance on the **directed** graph `data/test_directed.mtx`
   (has a dangling vertex). `ctest` runs one test per model; all pass on 1/3/4 ranks (max|err|=0).
 
-Next: **Phase 7 — unified benchmark harness** in `harness/` (config-driven: any algorithm ×
-any comm-model, separate comm/compute timing, raw results to `results/`, `results/HYPOTHESES.md`,
-and the RULE-2 single-node warning). Then Phase 8 IPMPI profiling, then SSSP / Connected
-Components / Triangle Counting.
+- **Benchmark harness** (`harness/benchmark.cpp`, target `benchmark`): config-driven driver
+  that runs any algorithm × any comm-model and appends raw per-trial results to a CSV under
+  `results/`. Config is key=value (`harness/example_bench.conf`); any key is overridable with
+  `--key value` (CLI wins). Selects the variant via the existing `BfsVariant`/`PageRankVariant`
+  function pointers — algorithm code is untouched (keeps the Phase-8 swap point clean).
+  - Comm vs compute split WITHOUT instrumenting algorithms: `harness/comm_profiler.cpp` is a
+    coarse PMPI shim (wraps the MPI calls the variants use) accumulating time-in-MPI into one
+    bucket, enabled only around the measured call. `compute = total − comm`. Phase 8 (IPMPI)
+    upgrades this to per-call-site resolution feeding the same CSV columns. ONE PMPI tool per
+    build — the `benchmark` target links the shim; an IPMPI build links IPMPI instead.
+  - RULE 2: detects single-node by hostname (robust vs MPICH `ch3:sock`, which is TCP even on
+    one host) and prints a prominent NOT-VALID-RESULT warning + tags every CSV row
+    `single_node=1`. `results/HYPOTHESES.md` exists for logging single-node patterns.
+  - Warmup + repeated trials; records max-over-ranks (slowest-rank) total/comm/compute.
+
+Next: **Phase 8 — IPMPI profiling** (call-site-resolved MPI cost; the project differentiator),
+then SSSP / Connected Components / Triangle Counting, then the decision matrix from `results/`.
 
 ### Loader / graph-layer assumptions (keep serial & distributed in sync)
 - Input must be a **square** Matrix Market `coordinate` matrix (treated as a graph).
