@@ -30,7 +30,8 @@ include_directories(
 add_library(graphio STATIC
   graphs/mtx_loader.cpp
   serial/serial_graph.cpp
-  serial/serial_bfs.cpp)
+  serial/serial_bfs.cpp
+  serial/serial_pagerank.cpp)
 
 # graphdist: distributed graph (1D row partition); needs MPI.
 add_library(graphdist STATIC graphs/distributed_graph.cpp)
@@ -42,11 +43,16 @@ target_link_libraries(graphdist PUBLIC graphio MPI::MPI_CXX)
 #   bfs_rma      = comm-model 2, one-sided RMA
 #   bfs_neighbor = comm-model 3, neighborhood collectives
 #   bfs_am       = comm-model 4, RMA + active messages
+#   pagerank_{p2p,rma,neighbor,am} = the same four comm-models for PageRank
 add_library(algorithms STATIC
   src/bfs_p2p.cpp
   src/bfs_rma.cpp
   src/bfs_neighbor.cpp
-  src/bfs_am.cpp)
+  src/bfs_am.cpp
+  src/pagerank_p2p.cpp
+  src/pagerank_rma.cpp
+  src/pagerank_neighbor.cpp
+  src/pagerank_am.cpp)
 target_link_libraries(algorithms PUBLIC graphdist)
 
 # --- Smoke-test binary ---------------------------------------------------
@@ -62,9 +68,15 @@ target_link_libraries(partition_check PRIVATE graphdist)
 # --- Tests (correctness only; run via ctest) -----------------------------
 enable_testing()
 set(TEST_GRAPH ${CMAKE_SOURCE_DIR}/data/test_small.mtx)
+# PageRank uses a DIRECTED graph (with a dangling vertex) to exercise
+# out-degree handling + dangling-mass redistribution.
+set(TEST_GRAPH_PR ${CMAKE_SOURCE_DIR}/data/test_directed.mtx)
 
 add_executable(test_bfs tests/test_bfs.cpp)
 target_link_libraries(test_bfs PRIVATE algorithms)
+
+add_executable(test_pagerank tests/test_pagerank.cpp)
+target_link_libraries(test_pagerank PRIVATE algorithms)
 
 # Correctness tests run multi-rank locally; valid for correctness, NOT timing
 # (CLAUDE.md RULE 2). MPICH/Hydra oversubscribes cores by default.
@@ -75,6 +87,15 @@ foreach(variant p2p rma neighbor am)
   add_test(NAME bfs_${variant}_matches_serial
     COMMAND ${MPIEXEC_EXECUTABLE} -np 4
             $<TARGET_FILE:test_bfs> --graph ${TEST_GRAPH} --variant ${variant})
+endforeach()
+
+# One correctness test per PageRank comm-model; each asserts == serial reference
+# (within tolerance, after fixed iterations).
+foreach(variant p2p rma neighbor am)
+  add_test(NAME pagerank_${variant}_matches_serial
+    COMMAND ${MPIEXEC_EXECUTABLE} -np 4
+            $<TARGET_FILE:test_pagerank> --graph ${TEST_GRAPH_PR}
+            --variant ${variant})
 endforeach()
 
 add_test(NAME partition_coverage

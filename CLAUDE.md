@@ -5,7 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # MPI Communication Model Comparison for Graph Algorithms
 
 ## Current status
-**Graph layer + BFS baseline done (correctness only, no timing yet).** Built so far:
+**Graph layer + BFS + PageRank done across all 4 comm-models (correctness only, no
+timing yet).** Built so far:
 - CMake build (`graphio`, `graphdist`, `algorithms` libs) + MPI smoke test (`hello_mpi`).
 - Matrix Market (`.mtx`) loader, serial CSR oracle (`serial/`), and the distributed graph
   with 1D row partitioning (`graphs/`).
@@ -22,9 +23,28 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - All use Allreduce only for termination (control flow, not the payload path).
 - `tests/test_bfs.cpp` (selectable via `--variant p2p|rma|neighbor|am`) asserts each model ==
   serial reference. `ctest` runs one test per model; all pass on 1/3/4 ranks.
+- **Serial PageRank** (`serial/serial_pagerank.*`) and **all 4 distributed PageRank
+  comm-models**, sharing `PageRankVariant` (`include/distributed_pagerank.hpp`):
+  - `src/pagerank_p2p.cpp` — model 1, push contributions via Isend/Irecv (Alltoall sizes).
+  - `src/pagerank_rma.cpp` — model 2, `next` accumulator in a window, MPI_Accumulate(SUM)
+    inside fence epochs (PageRank's remote op is a fixed-location sum, so no handler needed).
+  - `src/pagerank_neighbor.cpp` — model 3, static dist-graph comm + Neighbor_alltoall(v) per
+    iteration. NOTE: guards null buffers for ranks with zero in/out neighbors (reachable on
+    directed graphs; `bfs_neighbor.cpp` shares this latent edge case but the symmetric BFS
+    test graph never triggers it).
+  - `src/pagerank_am.cpp` — model 4, RMA + active messages (Approach B): Fetch_and_op(SUM)
+    claims a mailbox slot, MPI_Put delivers a `RankMsg`, receiver drains + applies each iter.
+    Mailbox sized once to incoming remote-edge count, reused per iteration.
+  - Push formulation with explicit dangling-mass redistribution; `pagerank_base()` (Allreduce
+    of dangling mass) is shared so every variant matches the serial formula exactly.
+- `tests/test_pagerank.cpp` (`--variant`, `--damping`, `--iters`) compares the gathered rank
+  vector to the serial oracle within tolerance on the **directed** graph `data/test_directed.mtx`
+  (has a dangling vertex). `ctest` runs one test per model; all pass on 1/3/4 ranks (max|err|=0).
 
-Next: PageRank across all 4 comm-models (see implementation order under "The experiment
-matrix"), then expand to SSSP / Connected Components / Triangle Counting.
+Next: **Phase 7 — unified benchmark harness** in `harness/` (config-driven: any algorithm ×
+any comm-model, separate comm/compute timing, raw results to `results/`, `results/HYPOTHESES.md`,
+and the RULE-2 single-node warning). Then Phase 8 IPMPI profiling, then SSSP / Connected
+Components / Triangle Counting.
 
 ### Loader / graph-layer assumptions (keep serial & distributed in sync)
 - Input must be a **square** Matrix Market `coordinate` matrix (treated as a graph).
