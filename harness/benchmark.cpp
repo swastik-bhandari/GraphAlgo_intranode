@@ -283,12 +283,16 @@ int main(int argc, char** argv) {
 #endif
         const double compute = std::max(0.0, total - comm);
 
-        // Reduce to the slowest-rank figures (wall time is max-over-ranks).
-        double mtotal = 0, mcomm = 0, mcompute = 0;
-        MPI_Reduce(&total, &mtotal, 1, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);
-        MPI_Reduce(&comm, &mcomm, 1, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);
-        MPI_Reduce(&compute, &mcompute, 1, MPI_DOUBLE, MPI_MAX, 0,
-                   MPI_COMM_WORLD);
+        // Wall time of a trial is the slowest rank's total. Report THAT rank's
+        // own comm/compute split (not independent max-over-ranks of each, which
+        // could mix ranks and overcount): MAXLOC finds the slowest rank, then it
+        // broadcasts its breakdown, so mcomm + mcompute == mtotal exactly.
+        struct { double val; int rank; } locin{total, rank}, locout{};
+        MPI_Allreduce(&locin, &locout, 1, MPI_DOUBLE_INT, MPI_MAXLOC,
+                      MPI_COMM_WORLD);
+        double mtotal = locout.val, mcomm = comm, mcompute = compute;
+        MPI_Bcast(&mcomm, 1, MPI_DOUBLE, locout.rank, MPI_COMM_WORLD);
+        MPI_Bcast(&mcompute, 1, MPI_DOUBLE, locout.rank, MPI_COMM_WORLD);
 
         if (rank == 0) {
             const double pct = mtotal > 0 ? 100.0 * mcomm / mtotal : 0.0;
