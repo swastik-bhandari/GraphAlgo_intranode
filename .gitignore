@@ -3,6 +3,7 @@
 build/
 build-mpip/
 build-ucx/
+build-ucx-mpip/
 
 # External tools built from source (rebuild via scripts/build_mpiP.sh)
 third_party/
