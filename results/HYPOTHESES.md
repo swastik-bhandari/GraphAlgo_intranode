@@ -30,6 +30,22 @@ When the harness (single-node) shows a pattern worth investigating, add an entry
 
 ## Open hypotheses
 
+> Update (2026-06-17): the full intra-node sweep is in `results/FINDINGS.md`.
+> H-001 and H-002 below were the original single-node guesses; both are now
+> **confirmed intra-node, with a call-site mechanism** — what remains open is
+> whether they survive on a multi-node RDMA cluster.
+
+### H-003  A *batched* RMA variant would close most of the rma/am gap
+- Basis: mpiP shows am/rma lose because they issue one tiny op per remote edge
+  (am: 5.8M Fetch_and_op+Put+flush; rma: one Accumulate per edge). A variant that
+  aggregates contributions per target rank locally, then issues ONE Accumulate of
+  a contiguous vector per neighbor (RMA analogue of what p2p/neighbor already do),
+  should be far closer to p2p — testing whether the loss is intrinsic to one-sided
+  or just to the naive per-edge formulation.
+- Test: implement `*_rma_batched`; compare on the same intra-node grid; then cluster.
+- Status: open (worthwhile future variant; the current rma/am fairly represent the
+  *straightforward* one-sided implementation).
+
 ### H-001  RMA + active-messages (model 4) is consistently the slowest on a single node
 - Observed: across BFS, PageRank, and SSSP (4 ranks, MPICH 4.2.3 ch3:sock, one
   host, via `scripts/run_sweep.sh`), `am` has the highest median wall time of
