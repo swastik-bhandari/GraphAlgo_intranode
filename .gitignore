@@ -21,6 +21,7 @@ third_party/
 results/*.csv
 results/*.log
 results/*.mpiP
+results/run_meta.txt
 results/raw/
 # Generated aggregates/plots — regenerate via scripts/aggregate_results.py.
 # Single-node output is mechanism-only (RULE 2); a real decision matrix from
@@ -34,3 +35,7 @@ results/generated/
 .DS_Store
 compile_commands.json
 .cache/
+
+# Python
+__pycache__/
+*.pyc

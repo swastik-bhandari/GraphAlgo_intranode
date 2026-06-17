@@ -20,9 +20,16 @@
 # Result: third_party/mpiP/install/lib/libmpiP.so, used by `cmake -DUSE_MPIP=ON`.
 set -euo pipefail
 
+# Which MPI to build mpiP against (the transport is the study variable):
+#   default  -> ch3:sock  (mpicc/mpicxx, /usr/local/mpich)         third_party/mpiP
+#   ucx      -> ch4:ucx   (mpicc.mpich/mpicxx.mpich, system 4.3.2) third_party/mpiP-ucx
+# Override with:  MPICC=mpicc.mpich MPICXX=mpicxx.mpich MPIP_DEST=.../mpiP-ucx scripts/build_mpiP.sh
+MPICC="${MPICC:-mpicc}"
+MPICXX="${MPICXX:-mpicxx}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DEST="$ROOT/third_party/mpiP"
+DEST="${MPIP_DEST:-$ROOT/third_party/mpiP}"
 PREFIX="$DEST/install"
+echo "Building mpiP with CC=$MPICC CXX=$MPICXX -> $DEST"
 
 # Locate build inputs on this host.
 UNWIND_INC="$(pkg-config --cflags libunwind 2>/dev/null || echo '-I/usr/include/x86_64-linux-gnu')"
@@ -39,7 +46,7 @@ rm -rf "$DEST"
 git clone --depth 1 https://github.com/LLNL/mpiP.git "$DEST"
 cd "$DEST"
 
-./configure CC=mpicc CXX=mpicxx F77=gfortran FC=gfortran \
+./configure CC="$MPICC" CXX="$MPICXX" F77=gfortran FC=gfortran \
   CPPFLAGS="$UNWIND_INC" \
   --disable-mpi-partitioned \
   --prefix="$PREFIX"

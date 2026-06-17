@@ -132,14 +132,16 @@ Implementation order (do NOT try all at once): get **BFS + PageRank** correct an
 across all 4 models first, then expand to the remaining algorithms.
 
 ## Tech stack & build
-- Language: **C++17**, MPI via the `mpicxx` wrapper.
-- Dev machine MPI: **MPICH 4.2.3** (implements MPI standard 4.1), compiler g++ 15.2.0.
-  Note: the MPI *implementation* is a recorded experimental variable — MPICH and OpenMPI
-  differ in RMA, active-message, and neighborhood-collective behavior/tuning, which is
-  exactly what this study measures. Always record the implementation + version with results.
-- Build: **CMake** (out-of-source: `build/`).
-- Run: `mpirun -np <N> ./build/<binary> <args>`.
-- Datasets: SuiteSparse (`.mtx`), SNAP edge lists, Graph500 generator.
+- Language: **C++17**, MPI via an `mpicxx`-family wrapper.
+- The MPI **transport is the experimental variable** (two builds, swap by wrapper):
+  - ch3:sock — MPICH 4.2.3 (`/usr/local/mpich`): `mpicc`/`mpicxx`, run `mpirun`. TCP loopback.
+  - ch4:ucx  — MPICH 4.3.2 (system pkg): `mpicc.mpich`/`mpicxx.mpich`, run `mpirun.mpich`. UCX shmem.
+  Record transport + version with every result; both differentiate the comm-models intra-node.
+- Build: **CMake**, out-of-source. `build/` (sock), `build-ucx/` (ucx, set MPI_*_COMPILER to the
+  `.mpich` wrappers), `build-mpip/` (sock + mpiP). See `SESSION_NOTES.md`.
+- Run (pinned): `mpirun.mpich --bind-to core -np <N> ./build-ucx/<binary> <args>`.
+- Datasets: SuiteSparse (`.mtx`) — committed `data/test_*`; real graphs gitignored
+  (delaunay_n15 / luxembourg_osm / email-Enron, re-fetch via SuiteSparse).
 
 Build commands:
 ```
@@ -165,14 +167,23 @@ results/    raw timings + generated decision matrix
 ## NON-NEGOTIABLE RULES (read these every time)
 1. **Correctness before performance.** Every distributed algorithm must produce results
    that exactly match the serial reference on small graphs before any timing work begins.
-2. **NEVER draw performance conclusions from single-node or oversubscribed runs.**
-   On one node, MPI uses shared-memory transport, which collapses the differences between
-   all four communication models — the exact thing we are measuring. Single-node timing is
-   meaningless for this study. If an interesting pattern appears locally, log it in
-   `results/HYPOTHESES.md` as a hypothesis to test on the real cluster — never as a result.
-3. **Valid timing requires a real multi-node cluster with an RDMA/low-latency interconnect**
-   (InfiniBand / EFA class). Cloud TCP/Ethernet distorts model rankings; note this in any
-   methodology text.
+2. **This is an INTRA-NODE study; scope every timing claim to that regime.** All timing
+   runs on ONE 6-core node (AMD Ryzen 5 7535HS). Results are real and valid for the
+   intra-node case and the measured transports — they say nothing about multi-node behaviour
+   and MUST NOT be presented as predicting an RDMA cluster. The MPI **transport is the primary
+   experimental variable**: we compare ch3:sock (MPICH 4.2.3, TCP loopback) vs ch4:ucx (system
+   MPICH 4.3.2, UCX shared-memory). Both genuinely differentiate the four comm-models intra-node
+   (the earlier assumption that single-node collapses all differences was wrong for these
+   transports). Record transport + ranks + governor + binding with every result.
+   - Hygiene (non-negotiable for any number we keep): pin with `--bind-to core`; ranks ∈ {2,4,6}
+     only (6 physical cores — never oversubscribe onto SMT siblings); `performance` governor;
+     idle machine; ≥10 trials + warmup; report the coefficient of variation, and treat any
+     "win" smaller than the CV as a tie. A pattern worth chasing but not yet trusted goes in
+     `results/HYPOTHESES.md`.
+3. **Do NOT extrapolate intra-node results to multi-node RDMA.** A real cluster (InfiniBand /
+   EFA class) is a *different* regime; the intra-node winner may not hold there. If/when cluster
+   access exists, re-run the same sweep and compare — don't assume. Say "intra-node" in every
+   methodology/result sentence.
 4. **Profiling is the differentiator.** Call-site-resolved MPI profiling (IPMPI) is what
    turns this from "numbers" into "explanatory characterization." Treat it as a first-class
    feature, not an afterthought.

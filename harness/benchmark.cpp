@@ -135,16 +135,28 @@ bool run_once(const Config& c, const DistributedGraph& g, volatile double* sink)
     return false;
 }
 
-std::string mpi_library() {
+std::string mpi_banner() {
     char buf[MPI_MAX_LIBRARY_VERSION_STRING];
     int len = 0;
     MPI_Get_library_version(buf, &len);
-    std::string s(buf, len > 0 ? static_cast<std::size_t>(len) : 0);
-    // Implementations return a multi-line banner; keep just the first line so
-    // it is a single clean CSV field.
-    const auto nl = s.find('\n');
+    return std::string(buf, len > 0 ? static_cast<std::size_t>(len) : 0);
+}
+
+std::string mpi_library() {
+    std::string s = mpi_banner();
+    const auto nl = s.find('\n');  // keep just the first line (version)
     if (nl != std::string::npos) s = s.substr(0, nl);
     return trim(s);
+}
+
+// The MPI transport/device is THE recorded experimental variable for the
+// intra-node study (ch3:sock TCP-loopback vs ch4:ucx shared-memory). Parse it
+// from the library banner ("MPICH Device:    ch4:ucx"); fall back to "unknown".
+std::string mpi_transport() {
+    const std::string s = mpi_banner();
+    const auto p = s.find("Device:");
+    if (p == std::string::npos) return "unknown";
+    return trim(s.substr(p + 7, s.find('\n', p) - (p + 7)));
 }
 
 }  // namespace
@@ -186,7 +198,8 @@ int main(int argc, char** argv) {
                     c.model.c_str(), c.graph.c_str());
         std::printf("ranks=%d  warmup=%d  trials=%d\n", nranks, c.warmup,
                     c.trials);
-        std::printf("MPI: %s\n", mpi_library().c_str());
+        std::printf("MPI: %s  transport=%s\n", mpi_library().c_str(),
+                    mpi_transport().c_str());
         if (single_node) {
             std::printf(
                 "\n"
@@ -236,12 +249,18 @@ int main(int argc, char** argv) {
             std::fprintf(csv,
                          "# GraphAlgo_HPC raw benchmark trials. comm_s = wall "
                          "time in MPI calls (PMPI shim); compute_s = total_s - "
-                         "comm_s. single_node=1 => NOT a valid result (RULE 2).\n"
-                         "timestamp,algorithm,model,graph,ranks,mpi,single_node,"
-                         "trial,total_s,comm_s,compute_s,comm_pct\n");
+                         "comm_s. transport = MPI device (intra-node study "
+                         "variable). single_node=1 => intra-node scope only, "
+                         "does not generalize to a multi-node RDMA cluster.\n"
+                         "timestamp,algorithm,model,graph,vertices,edges,ranks,"
+                         "mpi,transport,single_node,trial,total_s,comm_s,"
+                         "compute_s,comm_pct\n");
     }
 
     const std::string mpi = mpi_library();
+    const std::string transport = mpi_transport();
+    const long long vtx = static_cast<long long>(g.global_n);
+    const long long edg = static_cast<long long>(g.global_m);
     std::vector<double> wall_trials;
     double sum_comm = 0.0, sum_compute = 0.0;
 
@@ -277,11 +296,13 @@ int main(int argc, char** argv) {
             sum_comm += mcomm;
             sum_compute += mcompute;
             if (csv)
-                std::fprintf(csv, "%lld,%s,%s,%s,%d,\"%s\",%d,%d,%.6e,%.6e,%.6e,%.1f\n",
+                std::fprintf(csv,
+                             "%lld,%s,%s,%s,%lld,%lld,%d,\"%s\",%s,%d,%d,"
+                             "%.6e,%.6e,%.6e,%.1f\n",
                              (long long)std::time(nullptr), c.algorithm.c_str(),
-                             c.model.c_str(), c.graph.c_str(), nranks,
-                             mpi.c_str(), single_node ? 1 : 0, t, mtotal, mcomm,
-                             mcompute, pct);
+                             c.model.c_str(), c.graph.c_str(), vtx, edg, nranks,
+                             mpi.c_str(), transport.c_str(), single_node ? 1 : 0,
+                             t, mtotal, mcomm, mcompute, pct);
         }
     }
     MPI_Pcontrol(0);  // stop profiling; mpiP report covers the timed region only
