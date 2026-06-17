@@ -52,6 +52,22 @@ holds a later iteration's value).
 Lesson: a second transport is a correctness oracle, not just a perf variable.
 
 ## Open tasks (TaskList ids)
+**INTRA-NODE STUDY COMPLETE (2026-06-17).** Full sweep done (216 cells, 0 fails);
+write-up in `results/FINDINGS.md` (committed b28399d). Headline: batched models
+(p2p, neighbor) beat per-element one-sided (rma, am) by 1-3 orders of magnitude
+intra-node; mpiP shows am = 5.8M flushed RMA ops/run. 4 build dirs: build
+(sock/shim), build-ucx (ucx/shim), build-mpip (sock/mpiP), build-ucx-mpip
+(ucx/mpiP). mpiP-ucx at third_party/mpiP-ucx/install. Regenerate results:
+`TRIALS=6 WARMUP=1 scripts/run_sweep.sh`.
+
+REMAINING PROJECT WORK (not the study):
+- Optional: re-run close p2p-vs-neighbor cells on `performance` governor (sudo).
+- Optional future variant: batched-RMA (HYPOTHESES H-003).
+- Connected Components, then Triangle Counting (same pattern as SSSP: serial
+  oracle + 4 comm-models + per-variant correctness test; harness + mpiP pick
+  them up for free). Then the cross-algorithm decision matrix is already produced
+  by the aggregator.
+
 1. ✅ Real datasets
 2. ✅ Build against ch4:ucx
 3. ⬜ Rebuild mpiP for ch4:ucx (system MPICH has Fortran → mpif.h issue gone;
