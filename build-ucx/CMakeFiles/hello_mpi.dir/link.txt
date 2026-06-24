@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG -Wl,-Bsymbolic-functions -Wl,--dependency-file=CMakeFiles/hello_mpi.dir/link.d CMakeFiles/hello_mpi.dir/src/hello_mpi.cpp.o -o hello_mpi  -Wl,-rpath,/usr/lib/x86_64-linux-gnu/mpich/lib /usr/lib/x86_64-linux-gnu/mpich/lib/libmpichcxx.so /usr/lib/x86_64-linux-gnu/mpich/lib/libmpich.so

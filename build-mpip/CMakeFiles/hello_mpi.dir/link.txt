@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG -no-pie -Wl,-rpath -Wl,/usr/local/mpich/lib -Wl,--enable-new-dtags -Wl,--dependency-file=CMakeFiles/hello_mpi.dir/link.d CMakeFiles/hello_mpi.dir/src/hello_mpi.cpp.o -o hello_mpi  -Wl,-rpath,/usr/local/mpich/lib /usr/local/mpich/lib/libmpicxx.so /usr/local/mpich/lib/libmpi.so

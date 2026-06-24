@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG -no-pie -Wl,-rpath -Wl,/usr/local/mpich/lib -Wl,--enable-new-dtags -Wl,--dependency-file=CMakeFiles/partition_check.dir/link.d CMakeFiles/partition_check.dir/harness/partition_check.cpp.o -o partition_check  -Wl,-rpath,/usr/local/mpich/lib libgraphdist.a libgraphio.a /usr/local/mpich/lib/libmpicxx.so /usr/local/mpich/lib/libmpi.so

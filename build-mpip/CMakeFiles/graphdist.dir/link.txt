@@ -1,2 +1,0 @@
-/usr/bin/ar qc libgraphdist.a CMakeFiles/graphdist.dir/graphs/distributed_graph.cpp.o
-/usr/bin/ranlib libgraphdist.a

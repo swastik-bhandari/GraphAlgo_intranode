@@ -1,2 +1,0 @@
-/usr/bin/ar qc libgraphio.a CMakeFiles/graphio.dir/graphs/mtx_loader.cpp.o CMakeFiles/graphio.dir/serial/serial_graph.cpp.o CMakeFiles/graphio.dir/serial/serial_bfs.cpp.o CMakeFiles/graphio.dir/serial/serial_pagerank.cpp.o CMakeFiles/graphio.dir/serial/serial_sssp.cpp.o
-/usr/bin/ranlib libgraphio.a

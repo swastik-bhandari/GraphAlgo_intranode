@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG -no-pie -Wl,-rpath -Wl,/usr/local/mpich/lib -Wl,--enable-new-dtags -Wl,--dependency-file=CMakeFiles/test_bfs.dir/link.d CMakeFiles/test_bfs.dir/tests/test_bfs.cpp.o -o test_bfs  -Wl,-rpath,/usr/local/mpich/lib libalgorithms.a libgraphdist.a libgraphio.a /usr/local/mpich/lib/libmpicxx.so /usr/local/mpich/lib/libmpi.so
