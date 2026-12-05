@@ -1,0 +1,104 @@
+== governor check (median, performance / powersave) ==
+ch3:sock  pagerank am        email-Enron     P=6 perf=122.5s save=179.1s ratio=0.68
+ch3:sock  pagerank neighbor  email-Enron     P=6 perf=0.1774s save=0.263s ratio=0.67
+ch3:sock  pagerank p2p       delaunay_n15    P=2 perf=0.04292s save=0.07215s ratio=0.59
+ch3:sock  pagerank p2p       delaunay_n15    P=4 perf=0.06661s save=0.1009s ratio=0.66
+ch3:sock  pagerank p2p       delaunay_n15    P=6 perf=0.03023s save=0.04492s ratio=0.67
+ch3:sock  pagerank p2p       email-Enron     P=2 perf=0.08299s save=0.1177s ratio=0.70
+ch3:sock  pagerank p2p       email-Enron     P=4 perf=0.08385s save=0.1356s ratio=0.62
+ch3:sock  pagerank p2p       email-Enron     P=6 perf=0.0893s save=0.129s ratio=0.69
+ch3:sock  pagerank p2p       luxembourg_osm  P=2 perf=0.03941s save=0.0928s ratio=0.42
+ch3:sock  pagerank p2p       luxembourg_osm  P=4 perf=0.02475s save=0.03626s ratio=0.68
+ch3:sock  pagerank p2p       luxembourg_osm  P=6 perf=0.02051s save=0.03744s ratio=0.55
+ch3:sock  pagerank rma       delaunay_n15    P=2 perf=10.15s save=10.13s ratio=1.00
+ch3:sock  pagerank rma       delaunay_n15    P=4 perf=13.62s save=13.89s ratio=0.98
+ch3:sock  pagerank rma       delaunay_n15    P=6 perf=9.668s save=9.774s ratio=0.99
+ch3:sock  pagerank rma       email-Enron     P=2 perf=10.71s save=10.7s ratio=1.00
+ch3:sock  pagerank rma       email-Enron     P=4 perf=19.58s save=19.75s ratio=0.99
+ch3:sock  pagerank rma       email-Enron     P=6 perf=23.64s save=24.71s ratio=0.96
+ch3:sock  pagerank rma       luxembourg_osm  P=2 perf=1.986s save=2.035s ratio=0.98
+ch3:sock  pagerank rma       luxembourg_osm  P=4 perf=1.541s save=1.641s ratio=0.94
+ch3:sock  pagerank rma       luxembourg_osm  P=6 perf=1.252s save=1.344s ratio=0.93
+ch4:ucx   pagerank am        email-Enron     P=6 perf=13.94s save=14.59s ratio=0.96
+ch4:ucx   pagerank neighbor  email-Enron     P=6 perf=0.08151s save=0.08779s ratio=0.93
+ch4:ucx   pagerank p2p       delaunay_n15    P=2 perf=0.0379s save=0.05346s ratio=0.71
+ch4:ucx   pagerank p2p       delaunay_n15    P=4 perf=0.05939s save=0.08975s ratio=0.66
+ch4:ucx   pagerank p2p       delaunay_n15    P=6 perf=0.01985s save=0.02543s ratio=0.78
+ch4:ucx   pagerank p2p       email-Enron     P=2 perf=0.0752s save=0.1129s ratio=0.67
+ch4:ucx   pagerank p2p       email-Enron     P=4 perf=0.0723s save=0.1061s ratio=0.68
+ch4:ucx   pagerank p2p       email-Enron     P=6 perf=0.06888s save=0.103s ratio=0.67
+ch4:ucx   pagerank p2p       luxembourg_osm  P=2 perf=0.03609s save=0.08475s ratio=0.43
+ch4:ucx   pagerank p2p       luxembourg_osm  P=4 perf=0.02072s save=0.0335s ratio=0.62
+ch4:ucx   pagerank p2p       luxembourg_osm  P=6 perf=0.01536s save=0.02149s ratio=0.71
+ch4:ucx   pagerank rma       delaunay_n15    P=2 perf=1.506s save=1.576s ratio=0.96
+ch4:ucx   pagerank rma       delaunay_n15    P=4 perf=2.533s save=2.429s ratio=1.04
+ch4:ucx   pagerank rma       delaunay_n15    P=6 perf=1.906s save=1.867s ratio=1.02
+ch4:ucx   pagerank rma       email-Enron     P=2 perf=1.777s save=1.73s ratio=1.03
+ch4:ucx   pagerank rma       email-Enron     P=4 perf=3.753s save=3.715s ratio=1.01
+ch4:ucx   pagerank rma       email-Enron     P=6 perf=4.703s save=4.639s ratio=1.01
+ch4:ucx   pagerank rma       luxembourg_osm  P=2 perf=0.2748s save=0.4686s ratio=0.59
+ch4:ucx   pagerank rma       luxembourg_osm  P=4 perf=0.288s save=0.4464s ratio=0.65
+ch4:ucx   pagerank rma       luxembourg_osm  P=6 perf=0.2442s save=0.3468s ratio=0.70
+ratio perf/save: median 0.71, min 0.42, max 1.04, n=40
+ranking ch3:sock email-Enron P=6: powersave ['p2p', 'neighbor', 'rma', 'am'] | performance ['p2p', 'neighbor', 'rma', 'am'] SAME
+ranking ch4:ucx email-Enron P=6: powersave ['neighbor', 'p2p', 'rma', 'am'] | performance ['p2p', 'neighbor', 'rma', 'am'] CHANGED
+p2p-vs-rma order flips between governors: 0 of 18
+
+== 2x2 design: PageRank median wall (s), performance governor ==
+ch4:ucx   delaunay_n15    P=2  p2p=0.0379  rma_batched=0.03657 (0.96x p2p)  p2p_peredge=1.081 (28.5x p2p)  rma=1.506 (39.7x p2p)
+ch4:ucx   delaunay_n15    P=4  p2p=0.05939  rma_batched=0.02345 (0.39x p2p)  p2p_peredge=1.296 (21.8x p2p)  rma=2.533 (42.6x p2p)
+ch4:ucx   delaunay_n15    P=6  p2p=0.01985  rma_batched=0.01702 (0.86x p2p)  p2p_peredge=1.563 (78.7x p2p)  rma=1.906 (96.0x p2p)
+ch4:ucx   email-Enron     P=2  p2p=0.0752  rma_batched=0.07919 (1.05x p2p)  p2p_peredge=1.249 (16.6x p2p)  rma=1.777 (23.6x p2p)
+ch4:ucx   email-Enron     P=4  p2p=0.0723  rma_batched=0.07446 (1.03x p2p)  p2p_peredge=2.549 (35.2x p2p)  rma=3.753 (51.9x p2p)
+ch4:ucx   email-Enron     P=6  p2p=0.06888  rma_batched=0.0708 (1.03x p2p)  p2p_peredge=3.403 (49.4x p2p)  rma=4.703 (68.3x p2p)
+ch4:ucx   luxembourg_osm  P=2  p2p=0.03609  rma_batched=0.03849 (1.07x p2p)  p2p_peredge=0.1529 (4.2x p2p)  rma=0.2748 (7.6x p2p)
+ch4:ucx   luxembourg_osm  P=4  p2p=0.02072  rma_batched=0.02175 (1.05x p2p)  p2p_peredge=0.1763 (8.5x p2p)  rma=0.288 (13.9x p2p)
+ch4:ucx   luxembourg_osm  P=6  p2p=0.01536  rma_batched=0.01584 (1.03x p2p)  p2p_peredge=0.1687 (11.0x p2p)  rma=0.2442 (15.9x p2p)
+ch3:sock  delaunay_n15    P=2  p2p=0.04292  rma_batched=0.04314 (1.00x p2p)  p2p_peredge=12.4 (288.9x p2p)  rma=10.15 (236.4x p2p)
+ch3:sock  delaunay_n15    P=4  p2p=0.06661  rma_batched=0.03446 (0.52x p2p)  p2p_peredge=48.02 (720.9x p2p)  rma=13.62 (204.4x p2p)
+ch3:sock  delaunay_n15    P=6  p2p=0.03023  rma_batched=0.03361 (1.11x p2p)  p2p_peredge=30.55 (1010.5x p2p)  rma=9.668 (319.8x p2p)
+ch3:sock  email-Enron     P=2  p2p=0.08299  rma_batched=0.08579 (1.03x p2p)  p2p_peredge=12.85 (154.9x p2p)  rma=10.71 (129.0x p2p)
+ch3:sock  email-Enron     P=4  p2p=0.08385  rma_batched=0.08647 (1.03x p2p)  p2p_peredge=110.2 (1314.1x p2p)  rma=19.58 (233.5x p2p)
+ch3:sock  email-Enron     P=6  p2p=0.0893  rma_batched=0.09818 (1.10x p2p)  p2p_peredge=196.3 (2197.7x p2p)  rma=23.64 (264.8x p2p)
+ch3:sock  luxembourg_osm  P=2  p2p=0.03941  rma_batched=0.04103 (1.04x p2p)  p2p_peredge=2.367 (60.1x p2p)  rma=1.986 (50.4x p2p)
+ch3:sock  luxembourg_osm  P=4  p2p=0.02475  rma_batched=0.02822 (1.14x p2p)  p2p_peredge=2.251 (90.9x p2p)  rma=1.541 (62.3x p2p)
+ch3:sock  luxembourg_osm  P=6  p2p=0.02051  rma_batched=0.0332 (1.62x p2p)  p2p_peredge=1.851 (90.3x p2p)  rma=1.252 (61.0x p2p)
+
+== serial baselines (median s) and best distributed model ==
+serial bfs      delaunay_n15    0.84 ms
+    ucx P=2: best aggregating 2.45 ms = 0.34x serial speed
+    ucx P=4: best aggregating 1.57 ms = 0.53x serial speed
+    ucx P=6: best aggregating 1.62 ms = 0.52x serial speed
+serial bfs      email-Enron     0.77 ms
+    ucx P=2: best aggregating 2.04 ms = 0.38x serial speed
+    ucx P=4: best aggregating 2.47 ms = 0.31x serial speed
+    ucx P=6: best aggregating 1.83 ms = 0.42x serial speed
+serial bfs      luxembourg_osm  1.73 ms
+    ucx P=2: best aggregating 4.24 ms = 0.41x serial speed
+    ucx P=4: best aggregating 8.64 ms = 0.20x serial speed
+    ucx P=6: best aggregating 8.58 ms = 0.20x serial speed
+serial pagerank delaunay_n15    17.80 ms
+    ucx P=2: best aggregating 53.46 ms = 0.33x serial speed
+    ucx P=4: best aggregating 89.75 ms = 0.20x serial speed
+    ucx P=6: best aggregating 25.43 ms = 0.70x serial speed
+serial pagerank email-Enron     23.01 ms
+    ucx P=2: best aggregating 107.51 ms = 0.21x serial speed
+    ucx P=4: best aggregating 106.05 ms = 0.22x serial speed
+    ucx P=6: best aggregating 87.79 ms = 0.26x serial speed
+serial pagerank luxembourg_osm  24.81 ms
+    ucx P=2: best aggregating 64.35 ms = 0.39x serial speed
+    ucx P=4: best aggregating 33.50 ms = 0.74x serial speed
+    ucx P=6: best aggregating 21.49 ms = 1.15x serial speed
+serial sssp     delaunay_n15    5.77 ms
+    ucx P=2: best aggregating 16.65 ms = 0.35x serial speed
+    ucx P=4: best aggregating 13.99 ms = 0.41x serial speed
+    ucx P=6: best aggregating 13.69 ms = 0.42x serial speed
+serial sssp     email-Enron     8.04 ms
+    ucx P=2: best aggregating 5.39 ms = 1.49x serial speed
+    ucx P=4: best aggregating 4.97 ms = 1.62x serial speed
+    ucx P=6: best aggregating 4.79 ms = 1.68x serial speed
+serial sssp     luxembourg_osm  9.76 ms
+    ucx P=2: best aggregating 10.86 ms = 0.90x serial speed
+    ucx P=4: best aggregating 9.44 ms = 1.03x serial speed
+    ucx P=6: best aggregating 13.64 ms = 0.72x serial speed
+aggregating faster than serial in 5 of 27 (algorithm, graph, ranks)

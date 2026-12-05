@@ -69,6 +69,8 @@ add_library(algorithms STATIC
   src/pagerank_rma.cpp
   src/pagerank_neighbor.cpp
   src/pagerank_am.cpp
+  src/pagerank_rma_batched.cpp
+  src/pagerank_p2p_peredge.cpp
   src/sssp_p2p.cpp
   src/sssp_rma.cpp
   src/sssp_neighbor.cpp
@@ -120,6 +122,10 @@ else()
 endif()
 target_include_directories(benchmark PRIVATE ${CMAKE_SOURCE_DIR}/harness)
 
+# Serial baseline timer (revision): times the serial oracles, no MPI.
+add_executable(serial_bench harness/serial_bench.cpp)
+target_link_libraries(serial_bench PRIVATE graphio)
+
 # --- Tests (correctness only; run via ctest) -----------------------------
 enable_testing()
 set(TEST_GRAPH ${CMAKE_SOURCE_DIR}/data/test_small.mtx)
@@ -149,7 +155,7 @@ endforeach()
 
 # One correctness test per PageRank comm-model; each asserts == serial reference
 # (within tolerance, after fixed iterations).
-foreach(variant p2p rma neighbor am)
+foreach(variant p2p rma neighbor am rma_batched p2p_peredge)
   add_test(NAME pagerank_${variant}_matches_serial
     COMMAND ${MPIEXEC_EXECUTABLE} -np 4
             $<TARGET_FILE:test_pagerank> --graph ${TEST_GRAPH_PR}

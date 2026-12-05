@@ -224,6 +224,13 @@ python scripts/plot_results.py
 
 ---
 
+## Revision experiments
+
+The NCCI 2026 revision adds a 2x2 PageRank design (`rma_batched`, `p2p_peredge`), a
+performance-governor re-run, and serial baselines. Run `scripts/run_revision.sh`, then
+`python3 scripts/make_revision_figures.py`. See `REVISION_README.md` and the
+"Revision experiments" section of `results/FINDINGS.md`.
+
 # Main Conclusions
 
 1. Aggregation is more important than the one-sided/two-sided distinction.

@@ -31,6 +31,8 @@ PageRankVariant select_variant(const std::string& name) {
     if (name == "rma") return &pagerank_rma;
     if (name == "neighbor") return &pagerank_neighbor;
     if (name == "am") return &pagerank_am;
+    if (name == "rma_batched") return &pagerank_rma_batched;
+    if (name == "p2p_peredge") return &pagerank_p2p_peredge;
     return nullptr;
 }
 

@@ -1,0 +1,12 @@
+# revision_meta (generated 2026-12-05T15:22:35+05:45)
+host: swastik-Nitro-AN515-47
+cpu: AMD Ryzen 5 7535HS with Radeon Graphics
+governor: performance
+cpu0_max_MHz: 3301000
+cpu1_max_MHz: 3301000
+cpu2_max_MHz: 3301000
+cpu3_max_MHz: 3301000
+cpu4_max_MHz: 3301000
+cpu5_max_MHz: 3301000
+trials: 6  warmup: 1  ranks: 2 4 6
+graphs: delaunay_n15 email-Enron luxembourg_osm

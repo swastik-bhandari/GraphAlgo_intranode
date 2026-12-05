@@ -50,5 +50,12 @@ std::vector<double> pagerank_neighbor(const DistributedGraph& g, double damping,
                                       int iters);  // model 3: neighbor coll.
 std::vector<double> pagerank_am(const DistributedGraph& g, double damping,
                                 int iters);  // model 4: RMA + active messages
+// Revision (2x2 design): aggregation x one-sidedness.
+std::vector<double> pagerank_rma_batched(const DistributedGraph& g,
+                                         double damping,
+                                         int iters);  // aggregated one-sided
+std::vector<double> pagerank_p2p_peredge(const DistributedGraph& g,
+                                         double damping,
+                                         int iters);  // per-edge two-sided
 
 }  // namespace gah

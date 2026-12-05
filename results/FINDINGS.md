@@ -86,3 +86,31 @@ plain nonblocking Alltoallv (`p2p`) is the robust winner; neighbor collectives t
 it; naive per-edge one-sided RMA/active-messages are 1–3 orders of magnitude worse,
 and call-site profiling shows it's the millions of tiny flushed RMA ops + drain
 barriers that cost — most acutely over TCP loopback.
+
+## Revision experiments (NCCI 2026, performance governor)
+Run with `scripts/run_revision.sh` on the same laptop with the `performance` governor
+(1 warmup + 6 timed trials, first timed trial dropped, medians). Raw data are in
+`results/revision.csv`, machine details in `results/revision_meta.txt`, and every
+number is in `results/generated/revision_numbers.txt` (from
+`scripts/make_revision_figures.py`, figures in `paper/figures/`). Before the sweep,
+both new variants matched the serial oracle at 1/2/3/4/6 ranks on all 4 graphs and
+both transports (80/80 PASS).
+
+**2x2 design (PageRank: aggregated vs per-edge × two-sided vs one-sided).**
+- `rma_batched` (aggregated, one-sided) runs about as fast as `p2p` (aggregated, two-sided). The median
+  ratio is 1.03x p2p, and 15 of 18 cells are within 15% (range 0.39x–1.62x).
+- `p2p_peredge` (per-edge, two-sided) is 4–79x slower than p2p on ch4:ucx and
+  60–2198x slower on ch3:sock. On ch3:sock it is slower than per-edge `rma` in all 9 cells.
+- So the 1–3 orders-of-magnitude gap comes from **per-edge messaging, not from
+  one-sidedness**. This settles the batched-RMA caveat above.
+
+**Governor check.** performance/powersave median-time ratio: median 0.71 (range
+0.42–1.04, n=40 cells). Absolute times drop, but the p2p-vs-rma order does not flip in
+any of the 18 cells. In the Fig. 1 configuration (email-Enron, P=6), the ch3:sock ranking is
+unchanged. On ch4:ucx the close p2p/neighbor pair swaps places (neighbor ahead under powersave, p2p ahead under performance).
+
+**Serial baseline.** The best aggregating distributed model beats the 1-core serial
+oracle in only 5 of 27 (algorithm, graph, ranks) cells. The SSSP email-Enron cells, at
+1.5–1.7x, are the largest win. Caveat: the distributed times in this comparison come from the
+original *powersave* sweep, while serial was timed under *performance*. This biases the
+comparison against the distributed runs by roughly the ~0.7x governor factor above.

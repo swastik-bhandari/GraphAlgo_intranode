@@ -115,6 +115,8 @@ bool run_once(const Config& c, const DistributedGraph& g, volatile double* sink)
                             : c.model == "rma"      ? &pagerank_rma
                             : c.model == "neighbor" ? &pagerank_neighbor
                             : c.model == "am"       ? &pagerank_am
+                            : c.model == "rma_batched" ? &pagerank_rma_batched
+                            : c.model == "p2p_peredge" ? &pagerank_p2p_peredge
                                                     : nullptr;
         if (!f) return false;
         std::vector<double> r = f(g, c.damping, c.iters);
